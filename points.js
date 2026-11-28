@@ -51,6 +51,8 @@
   }
   const xml = (s) => new DOMParser().parseFromString(s, 'application/xml');
   const byTag = (doc, tag) => Array.from(doc.getElementsByTagNameNS('*', tag));
+  // セルの文字（Excelの「ふりがな」<rPh> は表示されない読みなので除く）
+  const textOf = (el) => byTag(el, 't').filter((x) => !(x.parentNode && x.parentNode.localName === 'rPh')).map((x) => x.textContent).join('');
   function colIndex(ref) {
     const m = /^([A-Z]+)/.exec(ref || '');
     if (!m) return -1;
@@ -60,7 +62,7 @@
   }
   function cellText(c, shared) {
     const t = c.getAttribute('t');
-    if (t === 'inlineStr') return byTag(c, 't').map((x) => x.textContent).join('');
+    if (t === 'inlineStr') return textOf(c);
     const v = byTag(c, 'v')[0];
     if (!v) return '';
     if (t === 's') return shared[parseInt(v.textContent, 10)] || '';
@@ -78,7 +80,7 @@
     byTag(rels, 'Relationship').forEach((r) => { relMap[r.getAttribute('Id')] = r.getAttribute('Target'); });
     const shared = [];
     const ssText = await z.text('xl/sharedStrings.xml');
-    if (ssText) byTag(xml(ssText), 'si').forEach((si) => shared.push(byTag(si, 't').map((x) => x.textContent).join('')));
+    if (ssText) byTag(xml(ssText), 'si').forEach((si) => shared.push(textOf(si)));
     const sheets = [];
     for (const s of byTag(wb, 'sheet')) {
       const name = s.getAttribute('name');
@@ -178,6 +180,35 @@
     return null;
   }
 
+  /**
+   * 名称に書き込まれた読みを除く
+   *  ・カッコ内がカタカナだけで、名前より十分長い：「みなと病院（ミナトビョウイン）」「みなと病院(ﾐﾅﾄﾋﾞｮｳｲﾝ)」
+   *  ・改行した別の行がカタカナだけ：「みなと病院⏎ミナトビョウイン」
+   *  ・半角カタカナだけの語：「みなと病院 ﾐﾅﾄﾋﾞｮｳｲﾝ」
+   * 名前そのものがカタカナの場合（「メディカルセンター」など）は残す
+   */
+  const KANA = '\u30A0-\u30FF\uFF65-\uFF9F\u30FC\uFF70\s・･';
+  const KANA_WORD = /ヘリ|グラ.?ンド|センター|パーク|ポート|ゴルフ|サッカー|スタジアム|ドーム|コート|ホール|ヤード|エリア|ゾーン|フィールド|プール|キャンプ|スポーツ|テニス|ラグビー|アリーナ|ベース|パッド|ビル|タワー|ホテル|モール|スキー|ダム/;
+  function stripKana(name) {
+    if (!name) return name;
+    let s = String(name);
+    const lines = s.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+    if (lines.length > 1) {
+      const keep = lines.filter((x) => !new RegExp(`^[${KANA}]+$`).test(x));
+      if (keep.length) s = keep.join(' ');
+    }
+    // カッコ内のカタカナは「読み」らしいときだけ除く（前の名前より十分長い。「（ヘリポート）」などは残す）
+    const t = s.replace(new RegExp(`[（(]([${KANA}]+)[）)]`, 'g'), (all, kana, off) => {
+      const k = kana.replace(/[\s・･]/g, '');
+      const base = s.slice(0, off).replace(new RegExp(`[${KANA}]`, 'g'), '');
+      if (KANA_WORD.test(k)) return all; // 施設を表すカタカナ語は読みではない
+      return base.length && k.length >= base.length * 1.5 ? ' ' : all;
+    })
+      .replace(/(^|\s)[\uFF65-\uFF9F\s]+(?=\s|$)/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+    return t || s.trim();
+  }
+
   const SKIP_SHEET = /記入|説明|凡例|使い方|手順|注意事項|テンプレ/;
   const KYUSHU = { latMin: 26.5, latMax: 34.6, lonMin: 127.8, lonMax: 132.5 };
 
@@ -201,7 +232,7 @@
       for (let i = hd.row + 1; i < sh.rows.length; i++) {
         const r = sh.rows[i] || [];
         const get = (k) => (c[k] != null ? String(r[c[k]] == null ? '' : r[c[k]]).trim() : '');
-        const name = get('name');
+        const name = stripKana(get('name'));
         const latS = get('lat'), lonS = get('lon'), coordS = get('coord');
         if (!name && !latS && !lonS && !coordS) continue; // 空行
         const rowNo = i + 1; // 表計算ソフトの行番号
