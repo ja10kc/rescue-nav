@@ -91,8 +91,21 @@
   const fmtInt = (n) => Math.round(n).toLocaleString('ja-JP');
   const signed = (n) => (n > 0 ? '+' : n < 0 ? '−' : '±') + fmtInt(Math.abs(n));
   const valid = (v) => v != null && isFinite(v);
-  /** 方位表記：北=360、001〜360 の3桁 */
-  const fmtBrg = (deg) => { let r = Math.round(((deg % 360) + 360) % 360); if (r === 0) r = 360; return String(r).padStart(3, '0'); };
+  /** 方位表記：北=360、001〜360 の3桁（与えた方位をそのまま表記） */
+  const fmt3 = (deg) => { let r = Math.round(((deg % 360) + 360) % 360); if (r === 0) r = 360; return String(r).padStart(3, '0'); };
+  /**
+   * 磁気偏角（西偏が正）。自機の位置で求める（未取得なら現場、どちらもなければ九州中部）。
+   * 九州の中では 約7〜8°W しか違わないため、画面内の方位はすべてこの1つの値で磁方位に直す。
+   */
+  const declNow = () => {
+    const p = (typeof S !== 'undefined' && (S.pos || S.target)) || { lat: 32.8, lon: 130.7 };
+    return Geo.declination(p.lat, p.lon);
+  };
+  /** 真方位 → 磁方位（磁方位 = 真方位 + 西偏） */
+  const toMag = (trueDeg) => Geo.norm360(trueDeg + declNow());
+  /** 方位表記（磁方位）：計算は真方位で行い、表示の直前に磁方位へ直す */
+  const fmtBrg = (trueDeg) => fmt3(toMag(trueDeg));
+  const fmtDecl = () => `偏角${declNow().toFixed(1)}°W`;
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const setText = (id, v) => { const el = $(id); if (el && el.textContent !== String(v)) el.textContent = v; };
@@ -1131,7 +1144,7 @@
     }
     if (S.target) {
       const d = Geo.inverse(S.target.lat, S.target.lon, r.lat, r.lon);
-      extra += `<div class="small muted">現在の現場から ${(d.distance / 1000).toFixed(2)} km（${Math.round(d.bearing)}°方向）</div>`;
+      extra += `<div class="small muted">現在の現場から ${(d.distance / 1000).toFixed(2)} km（方位 ${fmtBrg(d.bearing)}）</div>`;
     }
     pv.className = 'preview ok';
     pv.innerHTML = `
@@ -1385,7 +1398,7 @@
     // 距離・方位・ETE（次の経由地 or 現場）
     const dest = navDest();
     setText('dDistLbl', dest && dest.wp ? `次の経由地 ${dest.label}${dest.name ? '（' + dest.name + '）' : ''} までの残り直線距離` : '現場までの残り直線距離');
-    setText('dBrgLbl', `${dest ? dest.label : '現場'}への指示方位（真方位・北=360）`);
+    setText('dBrgLbl', `${dest ? dest.label : '現場'}への指示方位（磁方位・${fmtDecl()}）`);
     setText('dEteLbl', `${dest ? dest.label : '現場'}までの到着予想（ETE）`);
     document.querySelector('.tile-dist').classList.toggle('wp-mode', !!(dest && dest.wp));
     if (p && dest) {
@@ -1395,7 +1408,7 @@
       setText('dNm', (inv.distance / Geo.M_PER_NM).toFixed(2));
       const overhead = inv.distance <= OVERHEAD_M;
       setText('dBrg', overhead ? '---' : fmtBrg(inv.bearing));
-      const card = Geo.cardinal(inv.bearing);
+      const card = Geo.cardinal(toMag(inv.bearing));
       setText('dCard', overhead ? `${dest.label}の直上` : `${card}（${CARD_JA[card]}）`);
       // 現在の進行方位（指示方位との比較用）
       setText('dRel', valid(p.heading) ? `現針路 ${fmtBrg(p.heading)}` : '');
@@ -1743,7 +1756,7 @@
     drawRing();
   }
 
-  /* ---------- 方位リング（自機中心・10°ごとに数字、北=360） ---------- */
+  /* ---------- 方位リング（自機中心・30°ごとに数字、磁北=360） ---------- */
   const SVGNS = 'http://www.w3.org/2000/svg';
   const ring = { ticks: [], labels: [] };
   function svgEl(tag, attrs, parent) {
@@ -1784,16 +1797,18 @@
     svg.setAttribute('viewBox', `0 0 ${size.x} ${size.y}`);
     const north = screenNorthAngle(p.lat, p.lon);
     const pt = (b, r) => { const a = Geo.toRad(north + b); return [c.x + r * Math.sin(a), c.y - r * Math.cos(a)]; };
+    // 目盛りと数字は磁方位（磁北=360）。磁方位 b の向きは、真方位では b − 偏角
+    const dec = declNow();
     const set = (el, o) => Object.keys(o).forEach((k) => el.setAttribute(k, o[k]));
 
     set(ring.circle, { cx: c.x, cy: c.y, r: R });
     ring.ticks.forEach(({ b, el }) => {
-      const [x1, y1] = pt(b, R), [x2, y2] = pt(b, R - (b % 10 === 0 ? 14 : 8));
+      const [x1, y1] = pt(b - dec, R), [x2, y2] = pt(b - dec, R - (b % 10 === 0 ? 14 : 8));
       set(el, { x1, y1, x2, y2 });
     });
     const fs = R < 150 ? 16 : R < 190 ? 18 : 20;
     ring.labels.forEach(({ b, el }) => {
-      const [x, y] = pt(b, R - 14 - fs);
+      const [x, y] = pt(b - dec, R - 14 - fs);
       set(el, { x, y, 'font-size': b % 90 === 0 ? fs + 4 : fs });
     });
 

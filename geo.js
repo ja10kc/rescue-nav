@@ -280,10 +280,25 @@
     } catch (e) { return false; }
   }
 
+  /**
+   * 磁気偏角[°]（西偏を正）— 国土地理院「磁気図2020.0年値」の2次多項式近似式
+   *   D(分) = 495.822 + 18.462Δφ − 7.726Δλ + 0.007Δφ² − 0.007ΔφΔλ − 0.655Δλ²
+   *   Δφ = 緯度 − 37°、Δλ = 経度 − 138°
+   * 2020年以降の変化は、国土地理院の公表値（全国平均で5年間に西へ約0.3°）から年0.06°として加える。
+   */
+  const DECL_EPOCH = 2020.0, DECL_RATE = 0.06;
+  function declination(lat, lon, when) {
+    const dp = lat - 37, dl = lon - 138;
+    const min = 495.822 + 18.462 * dp - 7.726 * dl + 0.007 * dp * dp - 0.007 * dp * dl - 0.655 * dl * dl;
+    const d = when ? new Date(when) : new Date();
+    const year = d.getUTCFullYear() + d.getUTCMonth() / 12;
+    return min / 60 + DECL_RATE * Math.max(0, year - DECL_EPOCH);
+  }
+
   const Geo = {
     toRad, toDeg, norm360, M_PER_NM, inverse, haversine, vincentyInverse,
     destination, greatCirclePoints, toDMSParts, formatDMS, formatDMSJa, formatDD,
-    cardinal, normalize, parsePair, parseSingle, validate, looksLikePair,
+    cardinal, normalize, parsePair, parseSingle, validate, looksLikePair, declination,
   };
   root.Geo = Geo;
   if (typeof module !== 'undefined' && module.exports) module.exports = Geo;
