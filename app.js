@@ -1346,10 +1346,9 @@
   function renderStatus() {
     const pill = $('gpsPill');
     const p = S.pos;
-    let cls = 'pill-gray', text = 'GPS 未取得', sub = '--:--:--';
+    let cls = 'pill-gray', text = 'GPS 未取得';
     if (S.testMode) {
       cls = 'pill-amber'; text = 'テスト 模擬GPS';
-      sub = p ? '更新 ' + hms(p.rx) : '--:--:--';
     } else if (!p) {
       if (S.gpsError) { cls = 'pill-red'; text = S.gpsError; } else { text = 'GPS 受信待ち…'; }
     } else {
@@ -1358,11 +1357,9 @@
       if (age < 3) { cls = p.acc > 50 ? 'pill-amber' : 'pill-green'; text = `GPS受信中 ${acc}${p.acc > 50 ? '（精度低）' : ''}`; }
       else if (age < 10) { cls = 'pill-amber'; text = `更新遅延 ${Math.floor(age)}秒`; }
       else { cls = 'pill-red'; text = `GPS途絶 ${Math.floor(age)}秒`; }
-      sub = '最終 ' + hms(p.rx);
     }
     pill.className = 'pill ' + cls;
     setText('gpsText', text);
-    setText('gpsTime', sub);
   }
 
   /* =========================================================

@@ -5,7 +5,7 @@
  *   標高API    : ネットワーク優先 → 失敗時キャッシュ
  *   送受信（Firebase）: 別のサイトなので触らない（常にネットワーク）
  * ========================================================= */
-const CACHE_VERSION = 'v1.12.0';
+const CACHE_VERSION = 'v1.12.1';
 const APP_CACHE = `rescue-nav-app-${CACHE_VERSION}`;
 const TILE_CACHE = 'rescue-nav-tiles';
 const DATA_CACHE = 'rescue-nav-data';
