@@ -2462,46 +2462,6 @@
   }
 
   /* =========================================================
-   * 送受信（📡 Firebase）：基地PCのブリーフィングソフトから送られたルートを受け取る（hbcloud.js）
-   *   仕様：「Firebase送受信仕様（hbc1）」。設定値は firebase-config.js
-   *   ・救助現場も経由地も設定していない → 自動で反映
-   *   ・救助現場を設定済み（誘導中）・経由地あり → 確認（反映する／あとで）してから反映
-   *   ・受信・反映・あとで は基地PCの受信確認に表示される
-   *   ・送信から60分を過ぎた送信は案内しない（削除）
-   * ========================================================= */
-  function initCloud() {
-    const btn = $('cloudBtn');
-    if (!window.HBCloud) { if (btn) btn.hidden = true; return; }
-    const c = window.RESCUE_NAV_CLOUD || {};
-    HBCloud.init(Object.assign({}, c, { app: 'nav', ttlMin: c.ttlMin || 60, onNotice: (t) => toast(t, 4000) }));
-    const cloudRoute = (m) => {
-      const route = readHb1('hb1:' + ((m && m.hb1) || ''));
-      if (!route) throw new Error('ルートのデータがありません');
-      return route;
-    };
-    HBCloud.receiver({
-      isEmpty: () => !S.target && !S.wps.length,
-      isBusy: () => !!S.target,
-      summary: (m) => {
-        let route; try { route = cloudRoute(m); } catch (e) { return '⚠ ' + esc(e.message); }
-        const site = route.points[route.points.length - 1], ws = route.points.filter((p) => p.kind === 'W');
-        const list = route.points.map((p) => `${ROUTE_KIND[p.kind]} ${esc(p.name || '（名称なし）')}`).join(' → ');
-        const cur = (S.target || S.wps.length)
-          ? `<div style="margin-top:6px;color:#ffd60a">今の${[S.target ? '救助現場' + (S.target.name ? '（' + esc(S.target.name) + '）' : '') : '', S.wps.length ? '経由地' + S.wps.length + 'か所' : ''].filter(Boolean).join('と')}は、このルートに置き換わります</div>` : '';
-        return `救助現場：<b>${esc(site.name || '救助現場')}</b>　経由地：<b>${ws.length}か所</b><div style="font-size:.88em;margin-top:4px">${list}</div>${cur}`;
-      },
-      apply: (m) => {
-        const route = cloudRoute(m);
-        const n = route.points.filter((p) => p.kind === 'W').length;
-        if (n > WP_MAX) throw new Error(`経由地が${n}か所あります（このアプリは最大${WP_MAX}か所）。ブリーフィングソフトで経由地を減らして送り直してください`);
-        if (!$('qrModal').hidden) closeScanner();
-        applyRoute(route);
-      }
-    });
-    HBCloud.mountChip(btn);
-  }
-
-  /* =========================================================
    * 起動
    * ========================================================= */
   function boot() {
@@ -2519,7 +2479,8 @@
 
     setupTileCleanup();
     checkHashRoute(); // URLの #hb1=… でルートを受け取った場合
-    try { initCloud(); } catch (e) { console.error(e); } // 📡 ブリーフィングソフトからの送信を受け取る
+    // インターネット経由の送受信は廃止（2026-12-04）。端末に残った以前のログイン情報（更新用トークンなど）を消す
+    try { Object.keys(localStorage).filter((k) => k.indexOf('hbCloud.') === 0).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* 無視 */ }
     startGPS();
     enableWake();
     setInterval(() => { renderStatus(); renderDash(); }, 1000);
