@@ -460,3 +460,39 @@ tr.rk-B { opacity: .75; }
 .rp-ic.sm { width: 20px; height: 20px; font-size: 11px; border-width: 2px; border-radius: 5px; display: inline-flex; }
 .rp-label { font-size: 12px; padding: 1px 5px; }
 #rpStat { margin-top: 4px; }
+
+/* ---------- 目的地をクリア ---------- */
+.btn-danger { color: #ff6b6b; border-color: #8a2d2d; }
+.btn-danger:disabled { color: var(--muted); border-color: var(--line); }
+
+/* ---------- 地図を大きく表示（主要4項目だけ小さく表示） ---------- */
+.mini-dash { display: none; }
+.map-btn.on { background: var(--accent); color: #111; border-color: var(--accent); }
+body.bigmap .side { display: none; }
+body.bigmap .mini-dash {
+  display: grid; gap: 8px; padding: 8px; min-height: 0; min-width: 0;
+  background: var(--bg); align-content: start;
+}
+.mtile { background: var(--panel); border: 2px solid var(--line); border-radius: 12px; padding: 6px 10px; min-width: 0; }
+.mlbl { font-size: 13px; color: var(--muted); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mval { font-size: 34px; font-weight: 800; line-height: 1.1; color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mval small { font-size: .45em; margin-left: 3px; color: var(--text); font-weight: 700; }
+.msub { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1.2em; }
+.mini-back { min-height: 44px; font-size: 15px; }
+.stale-mini .mval { color: var(--muted); }
+/* 横画面：左に細い列（4項目を縦に並べる） */
+@media (orientation: landscape) {
+  body.bigmap .layout { grid-template-columns: 190px 1fr; }
+  body.bigmap .mini-dash { grid-template-columns: 1fr; overflow-y: auto; }
+}
+/* 縦画面：地図が上、4項目が下（横に4つ並べる） */
+@media (orientation: portrait) {
+  body.bigmap .layout { grid-template-rows: 1fr auto; grid-template-columns: 1fr; }
+  body.bigmap .mapwrap { order: 1; }
+  body.bigmap .mini-dash { order: 2; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+  body.bigmap .mini-back { grid-column: 1 / -1; min-height: 40px; }
+  body.bigmap .mval { font-size: clamp(24px, 4.6vw, 34px); }
+}
+@media (orientation: portrait) {
+  body.bigmap .mini-back { display: none; } /* 縦画面は地図右上の「◧ 元の表示」で戻す（地図を広く使う） */
+}

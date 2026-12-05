@@ -72,6 +72,9 @@
             <button id="undoBtn" class="btn" type="button" disabled>↶ 1つ前の座標に戻す</button>
             <button id="histBtn" class="btn" type="button" disabled>履歴 (<span id="histCount">0</span>)</button>
           </div>
+          <div class="btn-row">
+            <button id="clearTargetBtn" class="btn btn-danger" type="button" disabled>✖ 目的地をクリア（自機だけを表示）</button>
+          </div>
           <ul id="histList" class="hist-list" hidden></ul>
         </div>
 
@@ -296,6 +299,15 @@
     </section>
 
     <!-- ===== 右（縦画面では下）: 地図 ===== -->
+    <!-- ===== 地図を大きく表示中だけ：主要な4項目（横画面は左、縦画面は下） ===== -->
+    <section class="mini-dash" id="miniDash" aria-label="主要な表示">
+      <div class="mtile"><div class="mlbl" id="mDistLbl">現場まで</div><div class="mval"><span id="mKm">--.--</span><small>km</small></div><div class="msub"><span id="mNm">--.--</span> NM</div></div>
+      <div class="mtile"><div class="mlbl">指示方位（磁）</div><div class="mval"><span id="mBrg">---</span><small>°</small></div><div class="msub" id="mRel"></div></div>
+      <div class="mtile"><div class="mlbl">対地速度</div><div class="mval"><span id="mKt">---</span><small>kt</small></div><div class="msub"><span id="mKmh">---</span> km/h</div></div>
+      <div class="mtile"><div class="mlbl">到着予想 ETE</div><div class="mval"><span id="mEte">--:--</span></div><div class="msub">ETA <span id="mEta">--:--</span></div></div>
+      <button id="bigMapOffBtn" class="btn mini-back" type="button">◧ 元の表示</button>
+    </section>
+
     <section class="mapwrap">
       <div id="map"><div id="mapFallback" class="map-fallback" hidden>
         地図ライブラリを読み込めませんでした（オフライン）。<br>距離・方位・ETEの計算は引き続き動作します。
@@ -310,6 +322,7 @@
         <button class="seg" data-layer="osm" type="button">OSM</button>
       </div>
       <div class="map-ctrls">
+        <button id="bigMapBtn" class="btn map-btn" type="button">⛶ 地図を大きく</button>
         <button id="headBtn" class="btn map-btn" type="button">機首方向が上</button>
         <button id="fitBtn" class="btn map-btn" type="button">全体表示</button>
         <button id="oldBtn" class="btn map-btn" type="button">旧現場 表示</button>
