@@ -2355,32 +2355,28 @@
   /* =========================================================
    * その他：Google Earth・テーマ
    * ========================================================= */
-  /* ---------- Google Earth で現場を開く（現場に印〔ピン〕を立てる） ----------
-   * ・iPad：現場の印を入れた KML ファイルを共有メニューで渡す →「Google Earth」を選ぶと、Earth が開いて印を表示
-   *         （iPad版 Google Earth には座標を指定して開く公開の方法がないため）
-   * ・Android：Google Earth アプリを直接起動して現場を検索表示（アプリがなければブラウザ版 Earth）
+  /* ---------- Google Earth で現場を開く ----------
+   * ・Android：Google Earth アプリを直接起動して現場を表示（アプリがなければブラウザ版 Earth）
    * ・PC：ブラウザ版 Google Earth を新しいタブで開く
+   * ・iPad：【試験中】どの方法で Earth アプリが現場を中心に開くかを実機で確かめるため、方法を選ぶ画面を出す
+   *     A：earth.google.com のリンク（Earth アプリのユニバーサルリンク。/web/* は Earth アプリが受け持つ）
+   *     B：Earth アプリ専用URL（comgoogleearth://）にリンクを付けて開く
+   *     C：iPad の「ショートカット」経由でリンクを開く（事前に1回だけショートカットを作る）
+   *     D：座標をコピーして Earth を開く（検索欄に貼り付け）
    */
-  function earthKml(t) {
-    const x = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    const name = t.name || '救助現場';
-    const lat = t.lat.toFixed(6), lon = t.lon.toFixed(6);
-    return `<?xml version="1.0" encoding="UTF-8"?>
-<kml xmlns="http://www.opengis.net/kml/2.2">
-<Document>
-  <name>${x(name)}</name>
-  <Style id="site"><IconStyle><color>ff0000ff</color><scale>1.4</scale>
-    <Icon><href>https://maps.google.com/mapfiles/kml/paddle/red-circle.png</href></Icon></IconStyle></Style>
-  <Placemark>
-    <name>${x(name)}</name>
-    <description>${x(`${lat}, ${lon}${t.note ? '\n' + t.note : ''}`)}</description>
-    <LookAt><longitude>${lon}</longitude><latitude>${lat}</latitude><altitude>0</altitude><range>2500</range><tilt>45</tilt><heading>0</heading></LookAt>
-    <styleUrl>#site</styleUrl>
-    <Point><coordinates>${lon},${lat},0</coordinates></Point>
-  </Placemark>
-</Document>
-</kml>
-`;
+  const EARTH_SHORTCUT = 'Earthで開く';
+  async function copyText(text) {
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(text); return true; } } catch (e) { /* 次の方法へ */ }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+      const ok = document.execCommand('copy'); ta.remove(); return ok;
+    } catch (e) { return false; }
+  }
+  function earthViewUrl(t) {
+    // 現場を中心に、高度約3000mから見下ろす表示
+    return `https://earth.google.com/web/@${t.lat.toFixed(6)},${t.lon.toFixed(6)},0a,3000d,35y,0h,0t,0r`;
   }
   async function openGoogleEarth() {
     const t = S.target;
@@ -2395,19 +2391,27 @@
         + `S.browser_fallback_url=${encodeURIComponent(webUrl)};end`;
       return;
     }
-    if (!apple) { window.open(webUrl, '_blank'); return; } // PCでの確認用
-    // iPad：KMLファイルを共有メニューで Google Earth に渡す
-    const fname = `${(t.name || '救助現場').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 40)}.kml`;
-    const file = new File([earthKml(t)], fname, { type: 'application/vnd.google-earth.kml+xml' });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      toast('共有メニューから「Google Earth」を選んでください', 5000);
-      try { await navigator.share({ files: [file] }); return; } catch (e) {
-        if (e && e.name === 'AbortError') return; // 閉じただけ
-      }
-    }
-    const ok = await confirmModal('Google Earthに渡せませんでした',
-      'この端末では、現場の印をGoogle Earthアプリに直接渡せませんでした。<br>代わりに<b>ブラウザ版のGoogle Earth</b>で現場を開きますか？（電波が必要です）', 'ブラウザで開く');
-    if (ok) window.open(webUrl, '_blank');
+    if (!apple) { window.open(earthViewUrl(t), '_blank'); return; } // PCでの確認用
+    const view = earthViewUrl(t);
+    const urlA = view;
+    const urlB = 'comgoogleearth://' + view.replace(/^https:\/\//, '');
+    const urlC = `shortcuts://run-shortcut?name=${encodeURIComponent(EARTH_SHORTCUT)}&input=text&text=${encodeURIComponent(view)}`;
+    const ok = await confirmModal('Google Earthの開き方（試験中）', `
+      <div class="small" style="margin-bottom:10px">どの方法で <b>Google Earthアプリが現場を中心に開くか</b> を確かめています。<br>
+        上から順に試して、<b>うまくいった記号（A〜D）</b>を教えてください。</div>
+      <div class="earth-test">
+        <a class="btn btn-lg" href="${urlA}">A：リンクで開く</a>
+        <a class="btn btn-lg" href="${urlB}">B：アプリ専用URLで開く</a>
+        <a class="btn btn-lg" href="${urlC}">C：ショートカット経由で開く</a>
+        <div class="small muted">C を使うには、先に「ショートカット」アプリで「${EARTH_SHORTCUT}」を作っておきます（作り方は説明書きを参照）。</div>
+      </div>
+      <div class="small muted" style="margin-top:10px">現場：${esc(ll)}</div>`,
+    'D：座標をコピーして開く');
+    if (!ok) return;
+    // D：座標をコピー → Earth アプリを起動（検索欄に貼り付け）
+    const copied = await copyText(`${t.lat.toFixed(6)}, ${t.lon.toFixed(6)}`);
+    if (copied) toast('現場の座標をコピーしました。Google Earthの検索欄に貼り付けて検索してください', 6000);
+    location.href = 'comgoogleearth://';
   }
   function applyTheme(th) {
     S.theme = th; LS.set('theme', th);

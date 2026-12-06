@@ -500,3 +500,7 @@ body.bigmap .mini-dash {
 /* 到着予想：110kt想定のときは色を変えて「実速度ではない」ことが分かるようにする */
 .ete-mode { font-size: .9em; font-weight: 700; color: var(--muted); }
 .ete-mode.plan { color: #6ec1ff; }
+
+/* Google Earth の開き方テスト（試験中） */
+.earth-test { display: grid; gap: 10px; }
+.earth-test a.btn { display: flex; align-items: center; justify-content: center; text-decoration: none; color: inherit; }
