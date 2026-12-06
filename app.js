@@ -2349,42 +2349,61 @@
   document.addEventListener('pointerdown', firstTouch, { passive: true });
 
   /* =========================================================
-   * その他：コピー・Googleマップ・テーマ
+   * その他：Google Earth・テーマ
    * ========================================================= */
-  /**
-   * Googleマップを開く
-   *  ホーム画面アプリ（PWA）から https のリンクを開くと、アプリ内ブラウザ（左上に×）が残ってしまうため、
-   *  Googleマップ「アプリ」を専用URL（comgooglemaps://）で直接起動する。
-   *  アプリが入っていない場合は、Appleマップ（maps://）で開くか確認する。
+  /* ---------- Google Earth で現場を開く（現場に印〔ピン〕を立てる） ----------
+   * ・iPad：現場の印を入れた KML ファイルを共有メニューで渡す →「Google Earth」を選ぶと、Earth が開いて印を表示
+   *         （iPad版 Google Earth には座標を指定して開く公開の方法がないため）
+   * ・Android：Google Earth アプリを直接起動して現場を検索表示（アプリがなければブラウザ版 Earth）
+   * ・PC：ブラウザ版 Google Earth を新しいタブで開く
    */
-  function openGoogleMaps() {
+  function earthKml(t) {
+    const x = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const name = t.name || '救助現場';
+    const lat = t.lat.toFixed(6), lon = t.lon.toFixed(6);
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+<Document>
+  <name>${x(name)}</name>
+  <Style id="site"><IconStyle><color>ff0000ff</color><scale>1.4</scale>
+    <Icon><href>https://maps.google.com/mapfiles/kml/paddle/red-circle.png</href></Icon></IconStyle></Style>
+  <Placemark>
+    <name>${x(name)}</name>
+    <description>${x(`${lat}, ${lon}${t.note ? '\n' + t.note : ''}`)}</description>
+    <LookAt><longitude>${lon}</longitude><latitude>${lat}</latitude><altitude>0</altitude><range>2500</range><tilt>45</tilt><heading>0</heading></LookAt>
+    <styleUrl>#site</styleUrl>
+    <Point><coordinates>${lon},${lat},0</coordinates></Point>
+  </Placemark>
+</Document>
+</kml>
+`;
+  }
+  async function openGoogleEarth() {
     const t = S.target;
     if (!t) return;
     const ll = `${t.lat.toFixed(6)},${t.lon.toFixed(6)}`;
-    const appUrl = `comgooglemaps://?q=${ll}&center=${ll}&zoom=15`;
-    const isApple = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    if (!isApple) { // PCでの確認用：通常のタブで開く
-      window.open(`https://www.google.com/maps/search/?api=1&query=${ll}`, '_blank');
+    const webUrl = `https://earth.google.com/web/search/${ll}`;
+    const ua = navigator.userAgent || '';
+    const apple = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const android = /Android/i.test(ua);
+    if (android) {
+      location.href = `intent://earth.google.com/web/search/${ll}#Intent;scheme=https;package=com.google.earth;`
+        + `S.browser_fallback_url=${encodeURIComponent(webUrl)};end`;
       return;
     }
-    let left = false;
-    const mark = () => { left = true; };
-    document.addEventListener('visibilitychange', mark);
-    window.addEventListener('pagehide', mark);
-    window.addEventListener('blur', mark);
-    location.href = appUrl;
-    setTimeout(async () => {
-      document.removeEventListener('visibilitychange', mark);
-      window.removeEventListener('pagehide', mark);
-      window.removeEventListener('blur', mark);
-      if (left || document.visibilityState !== 'visible') return; // アプリが開いた
-      const ok = await confirmModal('Googleマップアプリを開けませんでした',
-        'このiPadにGoogleマップアプリが入っていない可能性があります。<br>代わりに<b>Appleマップ</b>で現場を開きますか？', 'Appleマップで開く');
-      if (ok) {
-        const name = encodeURIComponent(t.name || '現場');
-        location.href = `maps://?ll=${ll}&q=${name}`;
+    if (!apple) { window.open(webUrl, '_blank'); return; } // PCでの確認用
+    // iPad：KMLファイルを共有メニューで Google Earth に渡す
+    const fname = `${(t.name || '救助現場').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 40)}.kml`;
+    const file = new File([earthKml(t)], fname, { type: 'application/vnd.google-earth.kml+xml' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      toast('共有メニューから「Google Earth」を選んでください', 5000);
+      try { await navigator.share({ files: [file] }); return; } catch (e) {
+        if (e && e.name === 'AbortError') return; // 閉じただけ
       }
-    }, 2000);
+    }
+    const ok = await confirmModal('Google Earthに渡せませんでした',
+      'この端末では、現場の印をGoogle Earthアプリに直接渡せませんでした。<br>代わりに<b>ブラウザ版のGoogle Earth</b>で現場を開きますか？（電波が必要です）', 'ブラウザで開く');
+    if (ok) window.open(webUrl, '_blank');
   }
   function applyTheme(th) {
     S.theme = th; LS.set('theme', th);
@@ -2466,7 +2485,7 @@
       const b = e.target.closest('button[data-idx]');
       if (b) restoreHistory(parseInt(b.dataset.idx, 10));
     });
-    $('gmapBtn').onclick = openGoogleMaps;
+    $('gmapBtn').onclick = openGoogleEarth;
     $('elevRetryBtn').onclick = () => { if (S.target) { delete S.elevCache[elevKey(S.target.lat, S.target.lon)]; fetchElevation(); } };
 
     $('recenterBtn').onclick = () => setFollow(true);
