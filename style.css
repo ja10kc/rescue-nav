@@ -501,6 +501,6 @@ body.bigmap .mini-dash {
 .ete-mode { font-size: .9em; font-weight: 700; color: var(--muted); }
 .ete-mode.plan { color: #6ec1ff; }
 
-/* Google Earth の開き方テスト（試験中） */
-.earth-test { display: grid; gap: 10px; }
-.earth-test a.btn { display: flex; align-items: center; justify-content: center; text-decoration: none; color: inherit; }
+/* リンク型のボタン（Google Earth） */
+a.link-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; text-decoration: none; color: inherit; -webkit-touch-callout: none; }
+a.link-btn[aria-disabled="true"] { opacity: .4; pointer-events: none; }

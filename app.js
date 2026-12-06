@@ -163,7 +163,7 @@
     } else {
       setText('targetSetAt', '');
     }
-    $('gmapBtn').disabled = !t;
+    setEarthLink(t);
     $('clearTargetBtn').disabled = !t && !S.wps.length;
     $('undoBtn').disabled = S.history.length === 0;
     $('histBtn').disabled = S.history.length === 0;
@@ -2356,62 +2356,36 @@
    * その他：Google Earth・テーマ
    * ========================================================= */
   /* ---------- Google Earth で現場を開く ----------
-   * ・Android：Google Earth アプリを直接起動して現場を表示（アプリがなければブラウザ版 Earth）
+   * ボタンは本物のリンク（<a>）。現場を中心に、高度約3000mから見下ろす Earth の表示を開く。
+   * ・iPad：earth.google.com/web/… のリンクは Google Earth アプリが受け持つため、
+   *         タップするとアプリが現場を中心に直接開く（2026-12-06 実機で確認：方式A）
+   * ・Android：Google Earth アプリを直接起動（アプリがなければブラウザ版 Earth）
    * ・PC：ブラウザ版 Google Earth を新しいタブで開く
-   * ・iPad：【試験中】どの方法で Earth アプリが現場を中心に開くかを実機で確かめるため、方法を選ぶ画面を出す
-   *     A：earth.google.com のリンク（Earth アプリのユニバーサルリンク。/web/* は Earth アプリが受け持つ）
-   *     B：Earth アプリ専用URL（comgoogleearth://）にリンクを付けて開く
-   *     C：iPad の「ショートカット」経由でリンクを開く（事前に1回だけショートカットを作る）
-   *     D：座標をコピーして Earth を開く（検索欄に貼り付け）
    */
-  const EARTH_SHORTCUT = 'Earthで開く';
-  async function copyText(text) {
-    try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(text); return true; } } catch (e) { /* 次の方法へ */ }
-    try {
-      const ta = document.createElement('textarea');
-      ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
-      document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
-      const ok = document.execCommand('copy'); ta.remove(); return ok;
-    } catch (e) { return false; }
-  }
   function earthViewUrl(t) {
-    // 現場を中心に、高度約3000mから見下ろす表示
     return `https://earth.google.com/web/@${t.lat.toFixed(6)},${t.lon.toFixed(6)},0a,3000d,35y,0h,0t,0r`;
   }
-  async function openGoogleEarth() {
+  function setEarthLink(t) {
+    const a = $('gmapBtn');
+    if (!a) return;
+    if (t) { a.href = earthViewUrl(t); a.removeAttribute('aria-disabled'); }
+    else { a.removeAttribute('href'); a.setAttribute('aria-disabled', 'true'); }
+  }
+  function openGoogleEarth(e) {
     const t = S.target;
-    if (!t) return;
-    const ll = `${t.lat.toFixed(6)},${t.lon.toFixed(6)}`;
-    const webUrl = `https://earth.google.com/web/search/${ll}`;
+    if (!t) { e.preventDefault(); return; }
     const ua = navigator.userAgent || '';
     const apple = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    const android = /Android/i.test(ua);
-    if (android) {
+    if (apple) return; // リンクそのものをタップ → Earth アプリが開く
+    e.preventDefault();
+    const ll = `${t.lat.toFixed(6)},${t.lon.toFixed(6)}`;
+    const webUrl = `https://earth.google.com/web/search/${ll}`;
+    if (/Android/i.test(ua)) {
       location.href = `intent://earth.google.com/web/search/${ll}#Intent;scheme=https;package=com.google.earth;`
         + `S.browser_fallback_url=${encodeURIComponent(webUrl)};end`;
       return;
     }
-    if (!apple) { window.open(earthViewUrl(t), '_blank'); return; } // PCでの確認用
-    const view = earthViewUrl(t);
-    const urlA = view;
-    const urlB = 'comgoogleearth://' + view.replace(/^https:\/\//, '');
-    const urlC = `shortcuts://run-shortcut?name=${encodeURIComponent(EARTH_SHORTCUT)}&input=text&text=${encodeURIComponent(view)}`;
-    const ok = await confirmModal('Google Earthの開き方（試験中）', `
-      <div class="small" style="margin-bottom:10px">どの方法で <b>Google Earthアプリが現場を中心に開くか</b> を確かめています。<br>
-        上から順に試して、<b>うまくいった記号（A〜D）</b>を教えてください。</div>
-      <div class="earth-test">
-        <a class="btn btn-lg" href="${urlA}">A：リンクで開く</a>
-        <a class="btn btn-lg" href="${urlB}">B：アプリ専用URLで開く</a>
-        <a class="btn btn-lg" href="${urlC}">C：ショートカット経由で開く</a>
-        <div class="small muted">C を使うには、先に「ショートカット」アプリで「${EARTH_SHORTCUT}」を作っておきます（作り方は説明書きを参照）。</div>
-      </div>
-      <div class="small muted" style="margin-top:10px">現場：${esc(ll)}</div>`,
-    'D：座標をコピーして開く');
-    if (!ok) return;
-    // D：座標をコピー → Earth アプリを起動（検索欄に貼り付け）
-    const copied = await copyText(`${t.lat.toFixed(6)}, ${t.lon.toFixed(6)}`);
-    if (copied) toast('現場の座標をコピーしました。Google Earthの検索欄に貼り付けて検索してください', 6000);
-    location.href = 'comgoogleearth://';
+    window.open(earthViewUrl(t), '_blank');
   }
   function applyTheme(th) {
     S.theme = th; LS.set('theme', th);
