@@ -196,14 +196,6 @@
             <button id="elevRetryBtn" class="btn-mini" type="button" hidden>再取得</button></div>
         </div>
         <div class="tile tile-wide">
-          <div class="tile-lbl">高度差の目安（GPS高度 − 現場標高）</div>
-          <div class="tile-row">
-            <div class="big"><span id="dDiff">----</span><small>m</small></div>
-            <div class="big sub"><span id="dDiffFt">----</span><small>ft</small></div>
-          </div>
-          <div class="tile-sub">自機GPS高度 <span id="dAlt">----</span> m（<span id="dAltFt">----</span> ft）±<span id="dAltAcc">--</span>m　※GPS高度は誤差を含む目安</div>
-        </div>
-        <div class="tile tile-wide">
           <div class="tile-lbl">自機位置</div>
           <div class="tile-sub mono big-mono"><span id="pLat">--</span>, <span id="pLon">--</span></div>
           <div class="tile-sub mono"><span id="pDMS">--</span></div>
@@ -253,10 +245,6 @@
               <option value="140">140</option>
               <option value="600">600（早送り）</option>
             </select>
-          </label>
-          <label class="field">
-            <span>GPS高度 [m]</span>
-            <input id="simAlt" type="number" inputmode="numeric" value="1500">
           </label>
         </div>
         <label class="check"><input id="simAuto" type="checkbox" checked> 経由地→現場の順に自動飛行</label>

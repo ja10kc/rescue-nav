@@ -3,7 +3,7 @@
  *   ・GPS(watchPosition) / テストモード（模擬移動）
  *   ・現場座標の入力・変更・履歴・戻す
  *   ・Leaflet 地図（地理院標準 / 航空写真 / OSM）と直線ルート
- *   ・ダッシュボード（距離・方位・速度・ETE/ETA・標高・高度差）
+ *   ・ダッシュボード（距離・方位・速度・ETE/ETA・現場の標高）
  *   ・Wake Lock（画面スリープ防止）＋フォールバック
  * ========================================================= */
 (function () {
@@ -1466,16 +1466,7 @@
       if (el) { const d = Geo.inverse(p.lat, p.lon, w.lat, w.lon); el.textContent = `${(d.distance / 1000).toFixed(1)}km / ${fmtBrg(d.bearing)}`; }
     });
 
-    // 高度
-    const alt = p && valid(p.alt) ? p.alt : null;
-    setText('dAlt', alt != null ? fmtInt(alt) : '----');
-    setText('dAltFt', alt != null ? fmtInt(alt * M2FT) : '----');
-    setText('dAltAcc', p && valid(p.altAcc) ? fmtInt(p.altAcc) : '--');
-    const ev = t && t.elev && t.elev.status === 'ok' ? t.elev.value : null;
-    if (alt != null && ev != null) {
-      const diff = alt - ev;
-      setText('dDiff', signed(diff)); setText('dDiffFt', signed(diff * M2FT));
-    } else { setText('dDiff', '----'); setText('dDiffFt', '----'); }
+    // GPS高度・高度差の表示は廃止（機内ではGPS高度が取れないため。2026-12-06）
   }
 
   /** 地図を大きく表示中の小さな表示（距離・指示方位・対地速度・到着予想）。通常のダッシュボードの値を写す */
@@ -2207,7 +2198,7 @@
 
   function simEmit(speedMs) {
     ingest({
-      lat: sim.lat, lon: sim.lon, alt: parseFloat($('simAlt').value) || 0,
+      lat: sim.lat, lon: sim.lon, alt: null,
       acc: 4 + Math.random() * 4, altAcc: 10, speed: speedMs, heading: sim.hdg, ts: Date.now(), src: 'sim',
     });
   }
