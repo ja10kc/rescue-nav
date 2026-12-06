@@ -496,3 +496,7 @@ body.bigmap .mini-dash {
 @media (orientation: portrait) {
   body.bigmap .mini-back { display: none; } /* 縦画面は地図右上の「◧ 元の表示」で戻す（地図を広く使う） */
 }
+
+/* 到着予想：110kt想定のときは色を変えて「実速度ではない」ことが分かるようにする */
+.ete-mode { font-size: .9em; font-weight: 700; color: var(--muted); }
+.ete-mode.plan { color: #6ec1ff; }

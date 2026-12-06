@@ -16,7 +16,10 @@
   const MS2KT = 1.943844;     // m/s → kt
   const MS2KMH = 3.6;         // m/s → km/h
   const M2FT = 3.28084;
-  const MIN_SPEED_MS = 5 / MS2KT; // 5kt未満はETE計算しない（ホバリング等）
+  const MIN_SPEED_MS = 5 / MS2KT; // 5kt未満は「移動中」とみなさない（ホバリング等）
+  // 到着予想（ETE）：対地速度が ETE_LIVE_KT 未満のあいだは ETE_PLAN_KT で飛んだ場合の時間を出し、
+  // ETE_LIVE_KT 以上になったら実際の対地速度で計算する
+  const ETE_PLAN_KT = 110, ETE_LIVE_KT = 70;
   const OVERHEAD_M = 10;          // この距離以内は「直上」（方位が定まらないため数値の代わりに「直上」と表示）
   const HIST_MAX = 8;
   const ELEV_URL = (lat, lon) =>
@@ -1439,25 +1442,25 @@
       // 現在の進行方位（指示方位との比較用）
       setText('dRel', valid(p.heading) ? `現針路 ${fmtBrg(p.heading)}` : '');
       const fmtSec = (sec) => { const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s2 = sec % 60; return h > 0 ? `${h}:${pad2(m)}:${pad2(s2)}` : `${pad2(m)}:${pad2(s2)}`; };
-      const fast = spd != null && spd >= MIN_SPEED_MS;
-      if (fast) {
-        const sec = Math.round(inv.distance / spd);
-        setText('dEte', fmtSec(sec));
-        setText('dEta', hm(Date.now() + sec * 1000));
-      } else {
-        setText('dEte', spd != null ? '低速' : '--:--');
-        setText('dEta', '--:--');
-      }
+      // 70kt未満（停止・離陸前・ホバリング中も含む）は110ktで飛んだ場合、70kt以上は実際の対地速度で計算
+      const live = spd != null && spd * MS2KT >= ETE_LIVE_KT;
+      const eteSpd = live ? spd : ETE_PLAN_KT / MS2KT;
+      const fast = true;
+      const sec = Math.round(inv.distance / eteSpd);
+      setText('dEte', fmtSec(sec));
+      setText('dEta', hm(Date.now() + sec * 1000));
+      setText('dEteMode', live ? '（実速度）' : `（${ETE_PLAN_KT}kt想定）`);
+      $('dEteMode').classList.toggle('plan', !live);
       // 経由地があるとき：現場までの合計（経由地を回った場合）
       if (dest.wp) {
         const tot = remainingTotal(p);
         const goal = S.target ? '現場まで（経由地経由）' : '最後の経由地まで';
-        setText('dTotal', `${goal} 合計 ${(tot / 1000).toFixed(1)} km${fast ? ' ／ ETE ' + fmtSec(Math.round(tot / spd)) + '（' + hm(Date.now() + tot / spd * 1000) + '着）' : ''}`);
+        setText('dTotal', `${goal} 合計 ${(tot / 1000).toFixed(1)} km${fast ? ' ／ ETE ' + fmtSec(Math.round(tot / eteSpd)) + '（' + hm(Date.now() + tot / eteSpd * 1000) + '着' + (live ? '' : `・${ETE_PLAN_KT}kt想定`) + '）' : ''}`);
       } else setText('dTotal', '');
     } else {
       ['dKm', 'dNm'].forEach((id) => setText(id, '--.--'));
       setText('dBrg', '---'); setText('dCard', dest ? '自機位置待ち' : '現場未設定'); setText('dRel', '');
-      setText('dEte', '--:--'); setText('dEta', '--:--'); setText('dTotal', '');
+      setText('dEte', '--:--'); setText('dEta', '--:--'); setText('dEteMode', ''); setText('dTotal', '');
     }
     renderMiniDash(dest);
     // 経由地一覧の距離表示（一覧は作り直さず文字だけ更新）
@@ -1473,7 +1476,8 @@
   function renderMiniDash(dest) {
     if (!S.bigMap) return;
     setText('mDistLbl', dest ? `${dest.label}${dest.wp && dest.name ? ' ' + dest.name : ''} まで` : '目的地なし');
-    ['Km', 'Nm', 'Brg', 'Kt', 'Kmh', 'Ete', 'Eta'].forEach((k) => setText('m' + k, $('d' + k).textContent));
+    ['Km', 'Nm', 'Brg', 'Kt', 'Kmh', 'Ete', 'Eta', 'EteMode'].forEach((k) => setText('m' + k, $('d' + k).textContent));
+    $('mEteMode').classList.toggle('plan', $('dEteMode').classList.contains('plan'));
     setText('mRel', $('dRel').textContent);
   }
   /** 地図を大きく表示する／元に戻す（横画面：左に4項目、縦画面：地図が上・4項目が下） */
