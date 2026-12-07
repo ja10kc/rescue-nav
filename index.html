@@ -147,12 +147,16 @@
               <button id="rpToggle" class="btn rp-toggle" type="button">登録地点を表示 ON</button>
               <span class="rp-legend"><span class="rp-ic sm" style="background:#1f6fe0">H</span>病院
                 <span class="rp-ic sm" style="background:#e0202e">空</span>空港
-                <span class="rp-ic sm" style="background:#0f9d58">場</span>その他</span>
+                <span class="rp-ic sm" style="background:#0f9d58">場</span>その他
+                <span class="rp-ic sm mpt"><span>手</span></span>手動登録</span>
             </div>
             <div id="rpStat" class="muted small" hidden></div>
           </div>
           <div id="preview" class="preview">
             <div class="muted">変換結果がここに表示されます</div>
+          </div>
+          <div class="btn-row">
+            <button id="mptAddBtn" class="btn mpt-add" type="button" disabled><span class="rp-ic sm mpt"><span>手</span></span> 📌 この地点を手動登録（登録地点に追加）</button>
           </div>
           <div id="formBtnRow" class="btn-row two">
             <button id="cancelEditBtn" class="btn btn-lg" type="button">キャンセル</button>
@@ -266,6 +270,13 @@
       <div class="card pts-card">
         <div class="card-head"><h2>登録地点（場外一覧表）</h2></div>
         <div id="ptsInfo"></div>
+        <div class="mpt-card-row">
+          <div class="mpt-head"><span class="rp-ic sm mpt"><span>手</span></span> 手動で登録した地点 <b id="mptCount">0</b> 件</div>
+          <div class="btn-row two">
+            <button id="mptOpenBtn" class="btn btn-lg" type="button">✏ 手動登録の一覧</button>
+            <button id="mptHereBtn" class="btn btn-lg" type="button">📍 現在地を登録</button>
+          </div>
+        </div>
         <div class="btn-row">
           <button id="ptsLoadBtn" class="btn btn-lg" type="button">📥 一覧表を読み込む（Excel / CSV）</button>
         </div>
@@ -329,6 +340,11 @@
         <div id="airStatus" class="small muted"></div>
         <div class="air-note">国土交通省航空局のデータ（地理院地図で公開）による<b>参考表示</b>です。誤差を含む場合があります。正確な空域はAIP・航空図・管轄の管制機関で確認してください。地図上の空域をタップすると種類を表示します。</div>
       </div>
+      <div id="mptMoveBar" class="mpt-move-bar" hidden>
+        <span class="mpt-move-txt"><span class="rp-ic sm mpt"><span>手</span></span> 「<span id="mptMoveName"></span>」の位置を直しています：地図をタップするか、印をドラッグ</span>
+        <button id="mptMoveCancel" class="btn" type="button">やめる</button>
+        <button id="mptMoveOk" class="btn btn-go" type="button">✔ この位置に決定</button>
+      </div>
       <div id="mapTapHint" class="map-hint" hidden>地図をタップして自機の位置を指定</div>
     </section>
   </main>
@@ -350,6 +366,24 @@
         <textarea id="qrPasteText" rows="3" spellcheck="false" autocapitalize="off" placeholder="hb1:… または QRコードのURL全体を貼り付け"></textarea>
         <button id="qrPasteBtn" class="btn btn-go btn-lg" type="button">貼り付けた内容を読み込む</button>
       </details>
+    </div>
+  </div>
+
+  <!-- 手動で登録した地点の一覧（画面の上に重ねて表示） -->
+  <div id="mptPanel" class="modal mpt-panel" hidden>
+    <div class="modal-box mpt-box" role="dialog" aria-modal="true" aria-labelledby="mptTitle">
+      <div class="mpt-top">
+        <div id="mptTitle" class="modal-title"><span class="rp-ic sm mpt"><span>手</span></span> 手動で登録した地点（<span id="mptCount2">0</span>件）</div>
+        <button id="mptClose" class="btn" type="button">✕ 閉じる</button>
+      </div>
+      <div class="btn-row two">
+        <button id="mptNewBtn" class="btn" type="button">＋ 座標を入力して登録</button>
+        <button id="mptHereBtn2" class="btn" type="button">📍 現在地を登録</button>
+      </div>
+      <input id="mptQ" class="mpt-q" type="search" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="名称・種別・備考で絞り込み">
+      <div id="mptList" class="mpt-list"></div>
+      <button id="mptExportBtn" class="btn" type="button" disabled>📤 手動登録の地点だけをCSVで書き出す</button>
+      <div class="small muted">この端末の中だけに保存され、外部には送信されません。別の端末に移すときは、書き出したCSVをその端末の「一覧表を読み込む」で読み込みます（Excelの登録地点はそのまま、手動登録に追加されます）。</div>
     </div>
   </div>
 

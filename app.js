@@ -68,6 +68,7 @@
     elevCache: LS.get('elevCache', {}),
     pts: LS.get('pts', null),          // 登録地点 {points, fileName, importedAt}
     ptsPrev: LS.get('ptsPrev', null),  // 1つ前の一覧（元に戻す用）
+    mpts: LS.get('mpts', []),          // 手動で登録した地点（Excelの一覧とは別に保存）
     sel: null,                         // 検索結果・地図で選んだ地点
     mapPick: false,                    // 地図タップで現場を指定中
     bigMap: LS.get('bigMap', false),   // 地図を大きく表示（主要4項目だけ小さく表示）
@@ -332,6 +333,7 @@
 
   const searchFrom = () => (S.pos ? { lat: S.pos.lat, lon: S.pos.lon } : S.target ? { lat: S.target.lat, lon: S.target.lon } : null);
   const ptsList = () => (S.pts && S.pts.points) || [];
+  const allPts = () => ptsList().concat(S.mpts); // Excelの登録地点＋手動で登録した地点
   const qnorm = (s) => String(s || '').normalize('NFKC').toLowerCase().replace(/[\s　]/g, '');
 
   function clearSel() {
@@ -366,7 +368,7 @@
     const from = searchFrom();
     qItems = [];
     if (!q) {
-      const n = ptsList().length;
+      const n = allPts().length;
       box.innerHTML = `<div class="q-hint">${n ? `登録地点 ${n}件から検索できます（電波不要）。見つからない場合は「地理院で検索」を押してください。`
         : '登録地点が未登録です（下の「登録地点」から一覧表を読み込めます）。「地理院で検索」は電波が必要です。'}</div>`;
       return;
@@ -375,7 +377,7 @@
     if ((q.match(/\d+(?:\.\d+)?/g) || []).length >= 2) {
       try { const r = Geo.parsePair(q); qItems.push({ src: '座標', name: '', lat: r.lat, lon: r.lon, note: r.notes.join(' ') }); } catch (e) { /* 座標ではない */ }
     }
-    Points.search(ptsList(), q, from, 30).forEach((h) => qItems.push(Object.assign({ src: '登録地点' }, h.p)));
+    Points.search(allPts(), q, from, 30).forEach((h) => qItems.push(Object.assign({ src: '登録地点' }, h.p)));
     const localCount = qItems.length;
     if (gsi.q === q && gsi.state === 'done') gsi.list.forEach((g) => qItems.push(Object.assign({ src: '地理院' }, g)));
 
@@ -384,7 +386,7 @@
       html += `<div class="q-hint">登録地点に「${esc(q)}」は見つかりません。</div>`;
     }
     html += qItems.map((it, i) => {
-      const badge = it.src === '登録地点' ? '<span class="q-badge reg">★登録</span>' : it.src === '地理院' ? '<span class="q-badge gsi">地理院</span>' : '<span class="q-badge crd">座標</span>';
+      const badge = it.manual ? '<span class="q-badge man">◆手動</span>' : it.src === '登録地点' ? '<span class="q-badge reg">★登録</span>' : it.src === '地理院' ? '<span class="q-badge gsi">地理院</span>' : '<span class="q-badge crd">座標</span>';
       const title = it.name || `${Geo.formatDD(it.lat)}, ${Geo.formatDD(it.lon)}`;
       const sub = [it.pref, it.type].filter(Boolean).join('・');
       const isSel = S.sel && S.sel.lat === it.lat && S.sel.lon === it.lon && (S.sel.name || '') === (it.name || '');
@@ -453,6 +455,7 @@
       stopMapPick();
       return;
     }
+    mptCancelMove();
     S.mapPick = true;
     simTapArmed = false;
     hideAirInfo();
@@ -524,10 +527,10 @@
   function rpMakeMarker(p) {
     const c = RP_CAT[rpCategory(p)];
     const mk = L.marker([p.lat, p.lon], {
-      icon: L.divIcon({ className: 'rp-icon', html: `<div class="rp-ic" style="background:${c.color}">${c.ch}</div>`, iconSize: [28, 28], iconAnchor: [14, 14] }),
-      zIndexOffset: 400, keyboard: false,
+      icon: p.manual ? mptIcon() : L.divIcon({ className: 'rp-icon', html: `<div class="rp-ic" style="background:${c.color}">${c.ch}</div>`, iconSize: [28, 28], iconAnchor: [14, 14] }),
+      zIndexOffset: p.manual ? 450 : 400, keyboard: false,
     });
-    mk.on('click', () => { pickAt(p.lat, p.lon, p); toast(`登録地点「${p.name}」を選びました`); });
+    mk.on('click', () => { pickAt(p.lat, p.lon, p); toast(`${p.manual ? '手動登録の地点' : '登録地点'}「${p.name}」を選びました`); });
     mk._rpName = p.name;
     return mk;
   }
@@ -536,7 +539,7 @@
     const bounds = map.getBounds().pad(0.1);
     const c = map.getCenter();
     const inView = [];
-    for (const p of ptsList()) if (bounds.contains([p.lat, p.lon])) inView.push(p);
+    for (const p of allPts()) if (bounds.contains([p.lat, p.lon])) inView.push(p);
     // 画面中心に近い順（経度方向の縮みを補正した簡易距離）
     const k = Math.cos(c.lat * Math.PI / 180);
     const d2 = (p) => { const dy = p.lat - c.lat, dx = (p.lon - c.lng) * k; return dx * dx + dy * dy; };
@@ -563,7 +566,7 @@
   }
   function showRegPoints() {
     hideRegPoints();
-    if (!map || !S.mapPick || !S.rpShow || !ptsList().length) return;
+    if (!map || !S.mapPick || !S.rpShow || !allPts().length) return;
     rpLayer = L.layerGroup().addTo(map);
     map.on('moveend', rpRefresh);
     rpRefresh();
@@ -577,7 +580,7 @@
   function renderRpToggle() {
     const b = $('rpToggle');
     if (!b) return;
-    const n = ptsList().length;
+    const n = allPts().length;
     b.disabled = !n;
     b.classList.toggle('on', S.rpShow && !!n);
     b.textContent = !n ? '登録地点：未登録' : S.rpShow ? `登録地点を表示 ON（${n}件）` : '登録地点を表示 OFF';
@@ -623,7 +626,8 @@
     }
     $('ptsUndoBtn').disabled = !(S.ptsPrev && S.ptsPrev.points && S.ptsPrev.points.length);
     renderRpToggle();
-    $('ptsExportBtn').disabled = !pts.length;
+    $('ptsExportBtn').disabled = !allPts().length;
+    setText('mptCount', S.mpts.length);
     if (S.editing) renderSearch();
   }
 
@@ -642,8 +646,20 @@
       return;
     }
     const res = Points.extractPoints(sheets);
+    const manualIn = res.points.filter((p) => p.prefRaw === MPT_PREF || p.sheet === MPT_PREF);
+    if (manualIn.length) res.points = res.points.filter((p) => manualIn.indexOf(p) < 0);
     const sheetRows = res.sheets.map((sh) =>
       `<tr><td>${esc(sh.name)}</td><td class="num">${sh.skipped ? '—' : sh.count + '件'}</td><td class="small muted">${esc(sh.skipped || '')}</td></tr>`).join('');
+    if (!res.points.length && manualIn.length) { // 手動登録の地点だけのファイル → 今の一覧はそのまま、手動登録に追加
+      const ok0 = await confirmModal('手動登録の地点を取り込みますか？', `
+        <div class="small">ファイル：${esc(file.name)}</div>
+        <div style="margin-top:6px"><span class="rp-ic sm mpt"><span>手</span></span> 手動登録の地点 <b>${manualIn.length}</b> 件を、この端末の手動登録の一覧に追加します。</div>
+        <div class="small muted" style="margin-top:8px">Excelの登録地点（${ptsList().length}件）はそのままです。同じ名称でほぼ同じ位置の地点は、重ねて登録しません。</div>`, '取り込む');
+      if (!ok0) return;
+      const n0 = mptMerge(manualIn);
+      toast(`手動登録の地点を ${n0}件 追加しました${manualIn.length - n0 ? `（${manualIn.length - n0}件は登録済み）` : ''}`, 3500);
+      return;
+    }
     if (!res.points.length) {
       infoModal('地点が見つかりませんでした', `<div class="small">「${esc(file.name)}」</div>
         <table class="pts-table">${sheetRows}</table>
@@ -658,8 +674,10 @@
       ${ptsList().length ? `<div class="pts-diff">前回との比較（目安）：追加 <b>${df.added}</b>／変更 <b>${df.changed}</b>／削除 <b>${df.removed}</b>／変更なし ${df.same}</div>` : ''}
       ${issueList('⚠ 読み込めない行（この行は登録されません）', res.errors, 'iss-err')}
       ${issueList('確認が必要な行（登録はされます）', res.warnings, 'iss-warn')}
-      <div class="small muted" style="margin-top:8px">入れ替え後も「前の一覧に戻す」で1回分だけ元に戻せます。</div>`, '入れ替える');
+      ${manualIn.length ? `<div class="small" style="margin-top:8px"><span class="rp-ic sm mpt"><span>手</span></span> 県の列が「手動登録」の ${manualIn.length}件は、入れ替えずに手動登録の一覧に追加します。</div>` : ''}
+      <div class="small muted" style="margin-top:8px">入れ替え後も「前の一覧に戻す」で1回分だけ元に戻せます。手動で登録した地点（${S.mpts.length}件）は入れ替えても消えません。</div>`, '入れ替える');
     if (!ok) return;
+    if (manualIn.length) mptMerge(manualIn);
     S.ptsPrev = S.pts;
     S.pts = { points: res.points, fileName: file.name, importedAt: Date.now() };
     if (!savePts()) return;
@@ -692,7 +710,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 15000);
   }
   function exportPts() {
-    const pts = ptsList();
+    const pts = allPts(); // 手動登録の地点も含める（県の列が「手動登録」）
     if (!pts.length) return;
     const d = new Date();
     saveFile(new Blob([Points.toCSV(pts)], { type: 'text/csv' }),
@@ -704,6 +722,260 @@
       if (!r.ok) throw new Error();
       await saveFile(new Blob([await r.arrayBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), '登録地点_入力用テンプレート.xlsx');
     } catch (e) { toast('テンプレートを取得できませんでした（一度オンラインで開いてください）', 3500); }
+  }
+
+
+  /* =========================================================
+   * 手動で登録した地点
+   *   ・この端末の中だけに保存（Excelの一覧とは別の保存名。一覧を読み込み直しても消えない）
+   *   ・地図と検索では「黒いひし形の『手』」で表示し、Excelの登録地点と見分ける
+   *   ・登録のしかた：①入力画面で決めた座標を登録 ②現在地（GPS）を登録 ③一覧で直す・消す
+   * ========================================================= */
+  const MPT_PREF = '手動登録';
+  const MPT_TYPES = ['場外', 'ヘリポート', '病院', '空港', 'その他'];
+  const stampMD = (t) => { const d = new Date(t); return `${pad2(d.getMonth() + 1)}/${pad2(d.getDate())} ${hm(t)}`; };
+  const distText = (m) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(2)} km`);
+  function mptIcon() {
+    return L.divIcon({ className: 'rp-icon', html: '<div class="rp-ic mpt"><span>手</span></div>', iconSize: [28, 28], iconAnchor: [14, 14] });
+  }
+  function saveMpts() {
+    const ok = LS.trySet('mpts', S.mpts);
+    if (!ok) infoModal('保存できませんでした', '端末の保存容量が不足しています。不要な地点を削除してから、もう一度お試しください。');
+    return ok;
+  }
+  function mptNew(o) {
+    const now = Date.now();
+    return {
+      id: 'm' + now.toString(36) + Math.random().toString(36).slice(2, 6), manual: true, pref: MPT_PREF, no: '',
+      name: o.name, type: o.type || '', addr: '', note: o.note || '',
+      lat: Math.round(o.lat * 1e7) / 1e7, lon: Math.round(o.lon * 1e7) / 1e7, createdAt: now, updatedAt: now,
+    };
+  }
+  /** 近くにある手動登録の地点（重ね登録の注意用） */
+  function mptNear(lat, lon, exceptId) {
+    let best = null;
+    for (const q of S.mpts) {
+      if (q.id === exceptId) continue;
+      const d = Geo.inverse(q.lat, q.lon, lat, lon).distance;
+      if (d < 100 && (!best || d < best.d)) best = { p: q, d };
+    }
+    return best;
+  }
+  function renderMpts() {
+    setText('mptCount', S.mpts.length);
+    setText('mptCount2', S.mpts.length);
+    $('ptsExportBtn').disabled = !allPts().length;
+    $('mptExportBtn').disabled = !S.mpts.length;
+    renderRpToggle();
+    if (!$('mptPanel').hidden) renderMptList();
+    if (S.editing) renderSearch();
+    if (S.mapPick) showRegPoints(); // 地図の印を描き直す
+  }
+
+  /** 名称・種別・備考の入力（名称は必須） */
+  async function mptForm(title, init, yesLabel, headHtml) {
+    let v = Object.assign({ name: '', type: '場外', note: '' }, init || {});
+    for (;;) {
+      const types = !v.type || MPT_TYPES.indexOf(v.type) >= 0 ? MPT_TYPES : MPT_TYPES.concat([v.type]);
+      const ok = await confirmModal(title, `${headHtml || ''}
+        <label class="field"><span>名称（必須）</span><input id="mfName" type="text" value="${esc(v.name)}" placeholder="例）○○川河川敷" autocomplete="off"></label>
+        <label class="field" style="margin-top:8px"><span>種別</span><select id="mfType">${types.map((t) => `<option${t === v.type ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+        <label class="field" style="margin-top:8px"><span>備考</span><textarea id="mfNote" rows="2" placeholder="例）進入は北から。電線あり">${esc(v.note)}</textarea></label>`, yesLabel);
+      if (!ok) return null;
+      v = { name: $('mfName').value.trim(), type: $('mfType').value, note: $('mfNote').value.trim() };
+      if (v.name) return v;
+      toast('名称を入力してください', 2500);
+    }
+  }
+  function coordHtml(lat, lon) {
+    return `<div class="mono">${Geo.formatDD(lat)}, ${Geo.formatDD(lon)}</div><div class="mono">${Geo.formatDMS(lat, true)} ${Geo.formatDMS(lon, false)}</div>`;
+  }
+  function nearHtml(lat, lon) {
+    const n = mptNear(lat, lon);
+    return n ? `<div class="pv-note">⚠ ${distText(n.d)}先に、手動登録の「${esc(n.p.name)}」があります。</div>` : '';
+  }
+  function mptAdd(o) {
+    const m = mptNew(o);
+    S.mpts.push(m);
+    if (!saveMpts()) { S.mpts.pop(); return null; }
+    renderMpts();
+    toast(`「${m.name}」を手動登録の地点に追加しました`, 3000);
+    return m;
+  }
+  /** ① 入力画面で決めた座標を登録 */
+  async function mptAddFromForm() {
+    const p = S.pending;
+    if (!p) { toast('先に座標を入力するか、検索・地図で地点を選んでください', 3000); return; }
+    const v = await mptForm('この地点を登録しますか？', {
+      name: p.name || '', type: MPT_TYPES.indexOf(p.type) >= 0 ? p.type : '場外', note: p.note || '',
+    }, '登録する', `<div style="margin-bottom:8px">${coordHtml(p.lat, p.lon)}${nearHtml(p.lat, p.lon)}</div>`);
+    if (!v) return;
+    mptAdd(Object.assign({ lat: p.lat, lon: p.lon }, v));
+  }
+  /** ② 現在地（GPS）を登録 */
+  async function mptAddHere() {
+    const pos = S.pos;
+    if (!pos) { infoModal('現在地が分かりません', 'GPSの位置を受信してから、もう一度押してください（上部の表示が「GPS受信中」になっていることを確認）。'); return; }
+    const lat = pos.lat, lon = pos.lon; // 押した時点の位置で登録する
+    const acc = valid(pos.acc) ? `（誤差 ±${Math.round(pos.acc)}m）` : '';
+    const v = await mptForm('現在地を登録しますか？', { name: `現在地 ${stampMD(Date.now())}`, type: '場外' }, '登録する',
+      `<div class="small muted">ボタンを押した時点の自機の位置${acc}</div><div style="margin-bottom:8px">${coordHtml(lat, lon)}${nearHtml(lat, lon)}</div>`);
+    if (!v) return;
+    mptAdd(Object.assign({ lat, lon }, v));
+  }
+  /** CSVから取り込んだ手動登録の地点を追加（同じ名称でほぼ同じ位置のものは追加しない） */
+  function mptMerge(list) {
+    let n = 0;
+    for (const q of list) {
+      const dup = S.mpts.some((m) => m.name === q.name && Geo.inverse(m.lat, m.lon, q.lat, q.lon).distance < 5);
+      if (dup) continue;
+      S.mpts.push(mptNew({ name: q.name, type: q.type, note: q.note, lat: q.lat, lon: q.lon }));
+      n++;
+    }
+    if (n) saveMpts();
+    renderMpts();
+    return n;
+  }
+  function exportMpts() {
+    if (!S.mpts.length) return;
+    const d = new Date();
+    saveFile(new Blob([Points.toCSV(S.mpts)], { type: 'text/csv' }),
+      `手動登録地点_${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}.csv`);
+  }
+
+  /* ---------- ③ 一覧（画面の上に重ねて表示） ---------- */
+  function openMptPanel() {
+    $('mptPanel').hidden = false;
+    renderMpts();
+    renderMptList();
+  }
+  function closeMptPanel() { $('mptPanel').hidden = true; }
+  function renderMptList() {
+    const box = $('mptList');
+    const from = searchFrom();
+    const q = $('mptQ').value.trim();
+    const list = q ? Points.search(S.mpts, q, from, 1000).map((h) => h.p) : S.mpts.slice().sort((a, b) => b.createdAt - a.createdAt);
+    if (!S.mpts.length) {
+      box.innerHTML = '<div class="q-hint">まだ登録がありません。「＋ 座標を入力して登録」か「📍 現在地を登録」で追加できます。</div>';
+      return;
+    }
+    if (!list.length) { box.innerHTML = `<div class="q-hint">「${esc(q)}」に当てはまる地点はありません。</div>`; return; }
+    box.innerHTML = list.map((p) => `
+      <div class="mpt-item">
+        <div class="mpt-name"><span class="rp-ic sm mpt"><span>手</span></span><span class="mpt-nm">${esc(p.name)}</span>
+          ${p.type ? `<span class="chip">${esc(p.type)}</span>` : ''}<span class="q-dist">${distLabel(p, from)}</span></div>
+        <div class="mpt-sub mono">${Geo.formatDD(p.lat)}, ${Geo.formatDD(p.lon)}　${Geo.formatDMS(p.lat, true)} ${Geo.formatDMS(p.lon, false)}</div>
+        ${p.note ? `<div class="mpt-sub">備考：${esc(p.note)}</div>` : ''}
+        <div class="mpt-sub">登録 ${stampMD(p.createdAt)}${p.updatedAt !== p.createdAt ? `　変更 ${stampMD(p.updatedAt)}` : ''}</div>
+        <div class="mpt-tools">
+          <button type="button" class="btn-mini" data-mact="view" data-id="${p.id}">🗺 地図で見る</button>
+          <button type="button" class="btn-mini" data-mact="target" data-id="${p.id}">◎ 現場に設定</button>
+          <button type="button" class="btn-mini" data-mact="wp" data-id="${p.id}">＋ 経由地に追加</button>
+          <button type="button" class="btn-mini" data-mact="edit" data-id="${p.id}">✎ 名称・備考を直す</button>
+          <button type="button" class="btn-mini" data-mact="move" data-id="${p.id}">⌖ 位置を直す</button>
+          <button type="button" class="btn-mini danger" data-mact="del" data-id="${p.id}">✕ 削除</button>
+        </div>
+      </div>`).join('');
+  }
+  async function mptAction(act, id) {
+    const p = S.mpts.find((q) => q.id === id);
+    if (!p) return;
+    if (act === 'view') { closeMptPanel(); mptShowOnMap(p); return; }
+    if (act === 'move') { closeMptPanel(); mptStartMove(p); return; }
+    if (act === 'target') {
+      const ok = await confirmModal('この地点を現場に設定しますか？', `<div class="pv-name">${esc(p.name)}</div>${coordHtml(p.lat, p.lon)}
+        ${S.target ? `<div class="small muted" style="margin-top:8px">現在の現場は履歴に残ります（${esc(ddText(S.target))}）</div>` : ''}`, '設定する');
+      if (!ok) return;
+      closeMptPanel();
+      setTarget(p.lat, p.lon, { pushCurrent: true, meta: p });
+      toast(`「${p.name}」を現場に設定しました`);
+      return;
+    }
+    if (act === 'wp') {
+      const ok = await confirmModal(`経由地 WP${S.wps.length + 1} として追加しますか？`, `<div class="pv-name">${esc(p.name)}</div>${coordHtml(p.lat, p.lon)}
+        <div class="small muted" style="margin-top:8px">経路の最後（現場の手前）に、立寄り点として追加します。</div>`, '追加する');
+      if (!ok) return;
+      const w = addWaypoint(Object.assign({ src: '登録地点' }, p));
+      if (w) { closeMptPanel(); toast(`${wpLabel(w)} を${KIND_JA[w.kind]}として追加しました`, 3000); }
+      return;
+    }
+    if (act === 'edit') {
+      const v = await mptForm('手動登録の地点を直す', p, '保存する', `<div style="margin-bottom:8px">${coordHtml(p.lat, p.lon)}</div>`);
+      if (!v) return;
+      const before = { name: p.name, type: p.type, note: p.note };
+      Object.assign(p, v, { updatedAt: Date.now() });
+      if (!saveMpts()) { Object.assign(p, before); return; }
+      renderMpts();
+      toast('保存しました');
+      return;
+    }
+    if (act === 'del') {
+      const ok = await confirmModal('この地点を削除しますか？', `<div class="pv-name">${esc(p.name)}</div>${coordHtml(p.lat, p.lon)}
+        <div class="small muted" style="margin-top:8px">削除すると元に戻せません。</div>`, '削除する');
+      if (!ok) return;
+      const i = S.mpts.indexOf(p);
+      S.mpts.splice(i, 1);
+      if (!saveMpts()) { S.mpts.splice(i, 0, p); return; }
+      renderMpts();
+      toast(`「${p.name}」を削除しました`);
+    }
+  }
+
+  /* ---------- 地図で見る（「◎ 現在位置に戻る」で元の表示に戻る） ---------- */
+  let mptFocus = null;
+  function mptClearFocus() {
+    if (mptFocus && map) map.removeLayer(mptFocus);
+    mptFocus = null;
+  }
+  function mptShowOnMap(p) {
+    if (!map) { toast('地図が利用できません', 3000); return; }
+    mptClearFocus();
+    if (S.follow) setFollow(false);
+    $('recenterBtn').hidden = false;
+    mptFocus = L.marker([p.lat, p.lon], { icon: mptIcon(), zIndexOffset: 950, keyboard: false, interactive: false }).addTo(map)
+      .bindTooltip(esc(p.name), { permanent: true, direction: 'right', offset: [16, 0], className: 'map-label rp-label' });
+    map.setView([p.lat, p.lon], Math.max(map.getZoom(), 15));
+    toast('「◎ 現在位置に戻る」で元の表示に戻ります', 3000);
+  }
+
+  /* ---------- 位置を直す（地図をタップ、または印をドラッグ） ---------- */
+  let mptMove = null;
+  function mptStartMove(p) {
+    if (!map) { toast('地図が利用できません', 3000); return; }
+    if (S.mapPick) stopMapPick();
+    mptCancelMove();
+    mptClearFocus();
+    if (S.follow) setFollow(false);
+    $('recenterBtn').hidden = false;
+    const mk = L.marker([p.lat, p.lon], { icon: mptIcon(), draggable: true, autoPan: true, zIndexOffset: 960, keyboard: false }).addTo(map)
+      .bindTooltip(esc(p.name), { permanent: true, direction: 'right', offset: [16, 0], className: 'map-label rp-label' });
+    mptMove = { id: p.id, mk };
+    map.setView([p.lat, p.lon], Math.max(map.getZoom(), 16));
+    setText('mptMoveName', p.name);
+    $('mptMoveBar').hidden = false;
+  }
+  function mptMoveTo(lat, lon) { if (mptMove) mptMove.mk.setLatLng([lat, lon]); }
+  function mptCancelMove() {
+    if (!mptMove) return;
+    if (map) map.removeLayer(mptMove.mk);
+    mptMove = null;
+    $('mptMoveBar').hidden = true;
+  }
+  async function mptFinishMove() {
+    if (!mptMove) return;
+    const p = S.mpts.find((q) => q.id === mptMove.id);
+    if (!p) { mptCancelMove(); return; }
+    const ll = mptMove.mk.getLatLng();
+    const d = Geo.inverse(p.lat, p.lon, ll.lat, ll.lng).distance;
+    const ok = await confirmModal('この位置に直しますか？', `<div class="pv-name">${esc(p.name)}</div>${coordHtml(ll.lat, ll.lng)}
+      <div class="small muted" style="margin-top:8px">元の位置から ${distText(d)} 動かします。</div>`, '直す');
+    if (!ok) return;
+    const before = { lat: p.lat, lon: p.lon, updatedAt: p.updatedAt };
+    Object.assign(p, { lat: Math.round(ll.lat * 1e7) / 1e7, lon: Math.round(ll.lng * 1e7) / 1e7, updatedAt: Date.now() });
+    if (!saveMpts()) { Object.assign(p, before); return; }
+    mptCancelMove();
+    renderMpts();
+    toast(`「${p.name}」の位置を直しました`);
   }
 
   /* =========================================================
@@ -1119,6 +1391,7 @@
     S.pending = null;
     pv.className = 'preview';
     $('applyBtn').disabled = true;
+    $('mptAddBtn').disabled = true;
     let r;
     try {
       if (sel) {
@@ -1164,6 +1437,7 @@
       ${r.notes.map((n) => `<div class="pv-note">${esc(n)}</div>`).join('')}
       ${extra}`;
     $('applyBtn').disabled = false;
+    $('mptAddBtn').disabled = false;
   }
 
   async function applyPending() {
@@ -1572,6 +1846,8 @@
         simTapArmed = false; $('mapTapHint').hidden = true;
         simPlace(e.latlng.lat, e.latlng.lng);
         toast('自機の模擬位置を配置しました');
+      } else if (mptMove) {
+        mptMoveTo(e.latlng.lat, e.latlng.lng);
       } else if (S.mapPick) {
         pickAt(e.latlng.lat, e.latlng.lng);
       } else {
@@ -1722,6 +1998,7 @@
 
   function setFollow(on) {
     S.follow = on; LS.set('follow', on);
+    if (on) { mptClearFocus(); mptCancelMove(); }
     $('recenterBtn').hidden = on || !S.pos;
     if (on && map && S.pos) {
       if (map.getZoom() < 11) map.setZoom(12, { animate: false });
@@ -2399,6 +2676,26 @@
    * ========================================================= */
   function bind() {
     $('editBtn').onclick = () => openEdit('target');
+    // 手動で登録した地点
+    $('mptAddBtn').onclick = mptAddFromForm;
+    $('mptOpenBtn').onclick = openMptPanel;
+    $('mptHereBtn').onclick = mptAddHere;
+    $('mptHereBtn2').onclick = mptAddHere;
+    $('mptClose').onclick = closeMptPanel;
+    $('mptExportBtn').onclick = exportMpts;
+    $('mptQ').addEventListener('input', renderMptList);
+    $('mptNewBtn').onclick = () => {
+      closeMptPanel();
+      if (!S.editing) openEdit('target');
+      $('targetForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      toast('座標の入力・名称検索・地図で指定のどれかで位置を決め、「📌 この地点を手動登録」を押してください', 6000);
+    };
+    $('mptList').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-mact]');
+      if (b) mptAction(b.dataset.mact, b.dataset.id);
+    });
+    $('mptMoveOk').onclick = mptFinishMove;
+    $('mptMoveCancel').onclick = () => { mptCancelMove(); toast('位置の修正をやめました'); };
     setupAirUi();
     // ブリーフィングのルート（QR）
     $('routeQrBtn').onclick = openScanner;

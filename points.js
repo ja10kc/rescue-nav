@@ -267,7 +267,7 @@
           id: `${pref || sh.name}-${no || 'r' + rowNo}`,
           pref: pref || sh.name, no, name, type: get('type'), addr: get('addr'), note: get('note'),
           lat: Math.round(lat * 1e7) / 1e7, lon: Math.round(lon * 1e7) / 1e7,
-          sheet: sh.name, row: rowNo,
+          sheet: sh.name, row: rowNo, prefRaw: get('pref'),
         });
         count++;
       }

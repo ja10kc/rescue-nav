@@ -504,3 +504,35 @@ body.bigmap .mini-dash {
 /* リンク型のボタン（Google Earth） */
 a.link-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; text-decoration: none; color: inherit; -webkit-touch-callout: none; }
 a.link-btn[aria-disabled="true"] { opacity: .4; pointer-events: none; }
+
+/* ---------- 手動で登録した地点（黒いひし形「手」） ---------- */
+.rp-ic.mpt { background: #1a1a1a; transform: rotate(45deg); border-radius: 4px; }
+.rp-ic.mpt > span { transform: rotate(-45deg); display: block; line-height: 1; }
+.rp-ic.sm.mpt { margin: 0 5px; vertical-align: middle; border-radius: 3px; }
+.q-badge.man { background: #1a1a1a; color: #fff; border: 1px solid #fff; }
+.mpt-add { display: flex; align-items: center; justify-content: center; gap: 4px; }
+.mpt-card-row { margin: 6px 0 10px; padding: 8px; border: 2px solid var(--line); border-radius: 12px; background: var(--panel2); }
+.mpt-head { font-weight: 800; font-size: 16px; margin-bottom: 6px; }
+.mpt-head b { margin: 0 4px; font-size: 20px; }
+.mpt-panel { z-index: 1900; } /* 確認ダイアログ（2000）が上に出るように */
+.mpt-box { width: min(780px, 100%); max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); display: flex; flex-direction: column; gap: 8px; }
+.mpt-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mpt-top .modal-title { margin: 0; display: flex; align-items: center; }
+.mpt-q { width: 100%; font-size: 18px; padding: 10px 12px; border-radius: 10px; border: 2px solid var(--line); background: var(--panel2); color: var(--text); }
+.mpt-list { flex: 1; min-height: 120px; overflow-y: auto; -webkit-overflow-scrolling: touch; display: grid; gap: 8px; align-content: start; }
+.mpt-item { border: 2px solid var(--line); border-radius: 12px; background: var(--panel2); padding: 8px 10px; display: grid; gap: 4px; }
+.mpt-name { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-weight: 800; font-size: 18px; }
+.mpt-nm { min-width: 0; }
+.mpt-name .q-dist { margin-left: auto; }
+.mpt-sub { font-size: 13px; color: var(--muted); }
+.mpt-sub.mono { font-family: ui-monospace, Menlo, monospace; font-weight: 700; color: var(--text); }
+.mpt-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.mpt-tools .btn-mini { min-height: 40px; font-size: 14px; }
+.mpt-move-bar {
+  position: absolute; left: 50%; top: 132px; transform: translateX(-50%); z-index: 650;
+  width: max-content; max-width: calc(100% - 330px); min-width: 240px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px;
+  background: var(--panel); color: var(--text); border: 3px solid var(--warn); border-radius: 14px; padding: 8px 10px; box-shadow: var(--shadow);
+}
+.mpt-move-txt { font-weight: 800; font-size: 15px; display: block; width: 100%; text-align: center; line-height: 1.5; }
+.mpt-move-bar .btn { min-height: 48px; }
+@media (max-width: 760px) { .mpt-move-bar { top: auto; bottom: 90px; max-width: calc(100% - 24px); } }
