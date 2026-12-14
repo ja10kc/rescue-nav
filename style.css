@@ -574,12 +574,16 @@ body.phone[data-ptab="nav"] .side { display: none; }
 body.phone:not([data-ptab="nav"]) .mapwrap, body.phone:not([data-ptab="nav"]) .mini-dash { display: none; }
 body.phone[data-ptab="nav"] .mapwrap { order: 1; }
 body.phone[data-ptab="nav"] .mini-dash {
-  display: grid; order: 2; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 6px 8px;
+  display: grid; order: 2; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 4px 8px;
   background: var(--bg); border-top: 2px solid var(--line);
 }
+/* iPhone のナビ：距離と指示方位だけを小さく1列に（対地速度・到着予想は出さない。地図をできるだけ大きく） */
+body.phone .mini-dash .mtile:nth-of-type(3), body.phone .mini-dash .mtile:nth-of-type(4) { display: none; }
+body.phone .mini-dash .msub { display: none; }
+body.phone .mini-dash .mtile { padding: 2px 8px; border-radius: 10px; }
 body.phone .mini-back { display: none; }
-body.phone .mval { font-size: clamp(30px, 9.5vw, 42px); }
-body.phone .mlbl, body.phone .msub { font-size: 13px; }
+body.phone .mval { font-size: clamp(22px, 7vw, 28px); line-height: 1.15; }
+body.phone .mlbl { font-size: 11px; line-height: 1.3; }
 
 /* 地図の上のボタン：機首方向が上・全体表示だけ（ほかは設定のタブへ） */
 body.phone #bigMapBtn, body.phone #oldBtn, body.phone #cacheBtn, body.phone #airBtn, body.phone #airPanel { display: none !important; }
