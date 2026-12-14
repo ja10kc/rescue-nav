@@ -266,6 +266,33 @@
         <div class="small muted">「最初からやり直す」で開始位置と経由地の通過状況を元に戻します。テストモードを終了すると模擬位置はクリアされ、経由地の通過状況もテスト前に戻ります。</div>
       </div>
 
+      <!-- iPhone の「設定」タブ（iPadでは表示しない） -->
+      <div class="card phone-only phone-set">
+        <div class="card-head"><h2>設定</h2></div>
+        <div class="btn-row two">
+          <button id="pWake" class="btn btn-lg" type="button">画面ON維持</button>
+          <button id="pTheme" class="btn btn-lg" type="button">☀ 昼表示</button>
+        </div>
+        <div class="btn-row">
+          <button id="pCache" class="btn btn-lg" type="button">現場周辺の地図を保存</button>
+        </div>
+        <div class="btn-row">
+          <button id="pOld" class="btn" type="button">旧現場 表示</button>
+        </div>
+        <h3 class="pset-h">空域（参考表示）</h3>
+        <div class="btn-row two">
+          <button id="pAir" class="btn" type="button">空域 表示 ON</button>
+          <button id="pAirSave" class="btn" type="button">九州全域の空域データを保存</button>
+        </div>
+        <div id="pAirStatus" class="small muted"></div>
+        <div class="small muted">国土交通省航空局のデータによる参考表示です。正確な空域はAIP・航空図・管轄の管制機関で確認してください。地図上の空域をタップすると種類を表示します。</div>
+        <h3 class="pset-h">テストモード（模擬移動）</h3>
+        <div class="btn-row">
+          <button id="pTest" class="btn btn-lg" type="button">テストモード 開始</button>
+        </div>
+        <div class="small muted">開始すると、開始位置と速度の欄が出ます。終了すると模擬位置は消えます。</div>
+      </div>
+
       <!-- 登録地点（場外一覧表）の管理 -->
       <div class="card pts-card">
         <div class="card-head"><h2>登録地点（場外一覧表）</h2></div>
@@ -345,9 +372,25 @@
         <button id="mptMoveCancel" class="btn" type="button">やめる</button>
         <button id="mptMoveOk" class="btn btn-go" type="button">✔ この位置に決定</button>
       </div>
+      <div id="phonePickBar" class="phone-pick-bar phone-only">
+        <div id="phonePickTxt" class="phone-pick-txt"></div>
+        <div class="btn-row two">
+          <button id="phonePickCancel" class="btn" type="button">✖ やめる</button>
+          <button id="phonePickOk" class="btn btn-go" type="button">✔ 入力画面に戻る</button>
+        </div>
+      </div>
       <div id="mapTapHint" class="map-hint" hidden>地図をタップして自機の位置を指定</div>
     </section>
   </main>
+
+  <!-- iPhone の下のタブ（iPadでは表示しない） -->
+  <nav id="phoneTabs" class="phone-tabs phone-only" aria-label="画面の切替">
+    <button type="button" data-ptab="nav"><b>➤</b><span>ナビ</span></button>
+    <button type="button" data-ptab="target"><b>◎</b><span>現場</span></button>
+    <button type="button" data-ptab="wp"><b>⋯</b><span>経由地</span></button>
+    <button type="button" data-ptab="pts"><b>◆</b><span>地点</span></button>
+    <button type="button" data-ptab="set"><b>⚙</b><span>設定</span></button>
+  </nav>
 
   <!-- ブリーフィングのルートQR読み取り -->
   <div id="qrModal" class="qr-modal" hidden>

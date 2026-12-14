@@ -466,7 +466,13 @@
     if (pickPrevBearing === null && canRotate()) pickPrevBearing = map.getBearing();
     if (canRotate() && map.getBearing() !== 0) map.setBearing(0);
     showRegPoints();
-    $('mapTapHint').hidden = false;
+    $('mapTapHint').hidden = IS_PHONE;
+    if (IS_PHONE) {
+      document.body.classList.add('pmap'); phoneMapResize();
+      const c0 = S.sel || S.target || S.pos; // 隠れている間に地図の位置がずれるため、選択中の地点（なければ現場・自機）を中心に
+      if (c0) map.setView([c0.lat, c0.lon], Math.max(map.getZoom(), 12), { animate: false });
+      phonePickText();
+    }
     const b = $('mapPickBtn');
     b.textContent = '✖ 地図での指定をやめる';
     b.classList.add('btn-warn');
@@ -503,7 +509,8 @@
       pickMarker.setTooltipContent(label);
     }
     updatePreview();
-    $('preview').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    if (IS_PHONE) phonePickText();
+    else $('preview').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
   /* ---------- 地図で指定中だけ、登録地点（場外一覧表）を地図に表示 ---------- */
@@ -929,6 +936,7 @@
   }
   function mptShowOnMap(p) {
     if (!map) { toast('地図が利用できません', 3000); return; }
+    phoneShowMap();
     mptClearFocus();
     if (S.follow) setFollow(false);
     $('recenterBtn').hidden = false;
@@ -942,6 +950,7 @@
   let mptMove = null;
   function mptStartMove(p) {
     if (!map) { toast('地図が利用できません', 3000); return; }
+    phoneShowMap();
     if (S.mapPick) stopMapPick();
     mptCancelMove();
     mptClearFocus();
@@ -1360,6 +1369,7 @@
   }
   function openEdit(mode) {
     if (S.bigMap) setBigMap(false); // 入力画面は左（縦は上）の欄にあるため、元の表示に戻す
+    if (IS_PHONE) { if (ptab !== 'target') ptabBack = ptab; showTab('target'); }
     S.editing = true;
     $('targetView').hidden = true;
     $('targetForm').hidden = false;
@@ -1377,6 +1387,7 @@
     stopMapPick();
     S.pending = null;
     document.activeElement && document.activeElement.blur && document.activeElement.blur();
+    if (IS_PHONE) { document.body.classList.remove('pmap'); if (ptabBack) { const b = ptabBack; ptabBack = null; showTab(b); } }
   }
 
   /** 入力欄 → 変換プレビュー */
@@ -1489,6 +1500,7 @@
     updateMapObjects();
     fitBoth(true);
     scheduleRender();
+    if (IS_PHONE) { ptabBack = null; showTab('nav'); }
   }
 
   async function undoTarget() {
@@ -1660,6 +1672,7 @@
 
   /* ---------- 受信状況表示 ---------- */
   function renderStatus() {
+    if (IS_PHONE && ptab === 'set') syncPhoneSet();
     const pill = $('gpsPill');
     const p = S.pos;
     let cls = 'pill-gray', text = 'GPS 未取得';
@@ -1748,7 +1761,7 @@
 
   /** 地図を大きく表示中の小さな表示（距離・指示方位・対地速度・到着予想）。通常のダッシュボードの値を写す */
   function renderMiniDash(dest) {
-    if (!S.bigMap) return;
+    if (!S.bigMap && !IS_PHONE) return;
     setText('mDistLbl', dest ? `${dest.label}${dest.wp && dest.name ? ' ' + dest.name : ''} まで` : '目的地なし');
     ['Km', 'Nm', 'Brg', 'Kt', 'Kmh', 'Ete', 'Eta', 'EteMode'].forEach((k) => setText('m' + k, $('d' + k).textContent));
     $('mEteMode').classList.toggle('plan', $('dEteMode').classList.contains('plan'));
@@ -1756,6 +1769,7 @@
   }
   /** 地図を大きく表示する／元に戻す（横画面：左に4項目、縦画面：地図が上・4項目が下） */
   function setBigMap(on, quiet) {
+    if (IS_PHONE) on = false;
     S.bigMap = !!on; LS.set('bigMap', S.bigMap);
     document.body.classList.toggle('bigmap', S.bigMap);
     const b = $('bigMapBtn');
@@ -2798,12 +2812,91 @@
     $('simResetBtn').onclick = simReset;
   }
 
+
+  /* =========================================================
+   * iPhone 用の画面（同じアプリを、iPhoneで開いたときだけ下のタブで切り替える画面にする）
+   *   ナビ：地図＋4項目（距離・指示方位・対地速度・ETE）／現場：入力／経由地／地点：登録地点／設定
+   *   PCで確かめるときは URL に ?phone=1 を付ける
+   * ========================================================= */
+  const IS_PHONE = /iPhone|iPod/.test(navigator.userAgent) || /[?&]phone=1/.test(location.search);
+  let ptab = 'nav', ptabBack = null;
+  function showTab(t) {
+    if (!IS_PHONE) return;
+    ptab = t;
+    document.body.dataset.ptab = t;
+    document.querySelectorAll('#phoneTabs [data-ptab]').forEach((b) => b.classList.toggle('on', b.dataset.ptab === t));
+    if (t !== 'nav') $('side').scrollTop = 0;
+    else phoneMapResize();
+    if (t === 'set') syncPhoneSet();
+    scheduleRender();
+  }
+  /** 隠れていた地図を表示した直後に、地図の大きさを測り直す（測り直さないと位置がずれる） */
+  function phoneMapResize() {
+    if (!map) return;
+    map.invalidateSize({ pan: false });
+    if (S.follow) navView(false);
+    drawRing();
+  }
+  /** 地図を見せる必要がある操作（地図で見る・位置を直す）では、ナビのタブへ */
+  function phoneShowMap() { if (IS_PHONE && ptab !== 'nav') showTab('nav'); }
+  /** 設定タブのボタンの文字を、もとのボタン（iPad用）にそろえる */
+  function syncPhoneSet() {
+    if (!IS_PHONE) return;
+    setText('pWake', $('wakeText').textContent);
+    $('pWake').className = $('wakeBtn').className.replace('pill', 'btn btn-lg');
+    setText('pTheme', $('themeBtn').textContent);
+    setText('pOld', $('oldBtn').textContent);
+    $('pOld').classList.toggle('on', $('oldBtn').classList.contains('on'));
+    setText('pAir', air.show ? '空域 表示 ON' : '空域 表示 OFF');
+    $('pAir').classList.toggle('on', air.show);
+    const saved = LS.get('airSavedAt', 0);
+    const dd = saved ? new Date(saved) : null;
+    setText('pAirStatus', dd ? `九州全域の空域データ：${dd.getFullYear()}/${pad2(dd.getMonth() + 1)}/${pad2(dd.getDate())} 保存済み` : '九州全域の空域データ：未保存');
+    setText('pTest', S.testMode ? 'テストモード 終了' : 'テストモード 開始');
+    $('pTest').classList.toggle('btn-warn', !!S.testMode);
+  }
+  function setupPhone() {
+    if (!IS_PHONE) return;
+    document.body.classList.add('phone');
+    $('phoneTabs').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-ptab]');
+      if (!b) return;
+      if (document.body.classList.contains('pmap')) phonePickDone(); // 地図で指定中にタブを押したら、指定を終える
+      showTab(b.dataset.ptab);
+    });
+    const proxy = (id, src) => { $(id).onclick = () => { $(src).click(); setTimeout(syncPhoneSet, 80); }; };
+    proxy('pWake', 'wakeBtn'); proxy('pTheme', 'themeBtn'); proxy('pOld', 'oldBtn'); proxy('pCache', 'cacheBtn'); proxy('pTest', 'testBtn');
+    // 空域は簡略化：表示のON/OFFと、九州全域のデータ保存だけ（種類の選び方は前回の設定のまま）
+    $('pAir').onclick = () => {
+      air.show = !air.show; LS.set('airShow', air.show); $('airShow').checked = air.show;
+      applyAirVisibility(); renderAirPanel(); syncPhoneSet();
+      toast(air.show ? '空域を表示します（地図で確認）' : '空域を表示しません', 2500);
+    };
+    $('pAirSave').onclick = async () => { await prefetchAirKyushu(true); syncPhoneSet(); };
+    $('phonePickOk').onclick = phonePickDone;
+    $('phonePickCancel').onclick = () => { if (S.mapPick) startMapPick(); /* もう一度押す → 指定をやめる */ phonePickDone(); };
+  }
+  /** 地図で指定を終えて、入力画面に戻る（選んだ位置はそのまま） */
+  function phonePickDone() {
+    if (S.mapPick) stopMapPick();
+    document.body.classList.remove('pmap');
+    showTab('target');
+    $('preview').scrollIntoView({ block: 'center' });
+  }
+  function phonePickText() {
+    if (!IS_PHONE) return;
+    const s0 = S.sel;
+    setText('phonePickTxt', s0 ? `選択中：${s0.name || `${Geo.formatDD(s0.lat)}, ${Geo.formatDD(s0.lon)}`}` : '地図をタップして位置を決めてください（登録地点の印をタップすると、その地点を選べます）');
+    $('phonePickOk').disabled = !s0;
+  }
+
   /* =========================================================
    * 起動
    * ========================================================= */
   function boot() {
     applyTheme(S.theme);
     bind();
+    setupPhone();
     setFollow(S.follow);
     setHeadUp(S.headUp);
     setShowOld(S.showOld);
@@ -2812,6 +2905,7 @@
     renderTarget();
     renderPts();
     renderWps();
+    if (IS_PHONE) showTab(S.target ? 'nav' : 'target');
     if (!S.target) openEdit();
     else if (!S.target.elev || S.target.elev.status !== 'ok') fetchElevation();
 

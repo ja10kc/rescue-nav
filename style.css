@@ -536,3 +536,75 @@ a.link-btn[aria-disabled="true"] { opacity: .4; pointer-events: none; }
 .mpt-move-txt { font-weight: 800; font-size: 15px; display: block; width: 100%; text-align: center; line-height: 1.5; }
 .mpt-move-bar .btn { min-height: 48px; }
 @media (max-width: 760px) { .mpt-move-bar { top: auto; bottom: 90px; max-width: calc(100% - 24px); } }
+
+/* =========================================================
+ * iPhone 用の画面（body.phone のときだけ）
+ * ========================================================= */
+.phone-only { display: none; }
+body.phone .phone-tabs {
+  display: flex; flex: 0 0 auto; background: var(--panel); border-top: 2px solid var(--line);
+  padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+}
+.phone-tabs button {
+  flex: 1; min-height: 54px; border: 0; background: transparent; color: var(--muted); font: inherit;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border-radius: 10px;
+}
+.phone-tabs b { font-size: 20px; line-height: 1; }
+.phone-tabs span { font-size: 12px; font-weight: 800; }
+.phone-tabs button.on { color: var(--accent); background: var(--panel2); }
+
+/* 上部の帯：GPSと画面ON維持だけ（テストモード・昼夜は設定のタブへ） */
+body.phone .topbar { padding: 4px 8px; min-height: 0; }
+body.phone .brand, body.phone #testBtn, body.phone #themeBtn { display: none; }
+body.phone .status-group { width: 100%; flex-wrap: nowrap; }
+body.phone .pill { font-size: 14px; padding: 4px 10px; min-height: 34px; }
+body.phone .test-banner { font-size: 13px; padding: 4px 8px; }
+
+/* 1列。ナビのタブ＝地図＋4項目、それ以外のタブ＝カードだけ */
+body.phone .layout { grid-template-columns: 1fr !important; grid-template-rows: minmax(0, 1fr) auto !important; }
+body.phone .side { padding-bottom: 16px; }
+body.phone .side > * { display: none; }
+body.phone[data-ptab="target"] .side > .target-card,
+body.phone[data-ptab="wp"] .side > .wp-card,
+body.phone[data-ptab="pts"] .side > .pts-card,
+body.phone[data-ptab="set"] .side > .phone-set,
+body.phone[data-ptab="set"] .side > .test-panel:not([hidden]),
+body.phone[data-ptab="set"] .side > .about { display: block; }
+body.phone[data-ptab="nav"] .side { display: none; }
+body.phone:not([data-ptab="nav"]) .mapwrap, body.phone:not([data-ptab="nav"]) .mini-dash { display: none; }
+body.phone[data-ptab="nav"] .mapwrap { order: 1; }
+body.phone[data-ptab="nav"] .mini-dash {
+  display: grid; order: 2; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 6px 8px;
+  background: var(--bg); border-top: 2px solid var(--line);
+}
+body.phone .mini-back { display: none; }
+body.phone .mval { font-size: clamp(30px, 9.5vw, 42px); }
+body.phone .mlbl, body.phone .msub { font-size: 13px; }
+
+/* 地図の上のボタン：機首方向が上・全体表示だけ（ほかは設定のタブへ） */
+body.phone #bigMapBtn, body.phone #oldBtn, body.phone #cacheBtn, body.phone #airBtn, body.phone #airPanel { display: none !important; }
+body.phone .map-ctrls { right: 6px; top: 62px; gap: 6px; }
+body.phone .map-btn { min-width: 0; min-height: 44px; font-size: 13px; padding: 4px 8px; }
+body.phone .map-layers { top: 6px; }
+body.phone .seg { min-height: 42px; padding: 4px 10px; font-size: 14px; }
+body.phone .recenter { font-size: 15px; }
+
+/* 地図で指定中（現場のタブから）：地図を画面いっぱいに出し、下の帯で入力画面に戻る */
+body.phone.pmap .side { display: none !important; }
+body.phone.pmap .mapwrap { display: block !important; order: 1; }
+body.phone.pmap .mini-dash { display: none !important; }
+body.phone.pmap .phone-pick-bar {
+  display: grid; gap: 6px; position: absolute; left: 8px; right: 8px; bottom: 30px; z-index: 700;
+  background: var(--panel); border: 3px solid var(--warn); border-radius: 14px; padding: 8px 10px; box-shadow: var(--shadow);
+}
+.phone-pick-txt { font-weight: 800; font-size: 15px; line-height: 1.4; }
+body.phone.pmap .recenter, body.phone.pmap .wp-next-float { display: none; }
+
+/* 省略する表示：入力用テンプレート、テストモードの細かい設定 */
+body.phone #ptsTplBtn { display: none; }
+body.phone #simTapBtn, body.phone #simResetBtn, body.phone #testPanel .check,
+body.phone #testPanel .field:has(#simHdg), body.phone #testPanel > .small { display: none; }
+.pset-h { font-size: 16px; margin: 14px 0 6px; }
+body.phone .card { margin: 8px; }
+body.phone .dms-in { font-size: 20px; padding-left: 2px; padding-right: 2px; min-width: 0; }
+body.phone .mpt-top .modal-title { font-size: 17px; }
