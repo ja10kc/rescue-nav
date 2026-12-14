@@ -1766,6 +1766,7 @@
     ['Km', 'Nm', 'Brg', 'Kt', 'Kmh', 'Ete', 'Eta', 'EteMode'].forEach((k) => setText('m' + k, $('d' + k).textContent));
     $('mEteMode').classList.toggle('plan', $('dEteMode').classList.contains('plan'));
     setText('mRel', $('dRel').textContent);
+    if (IS_PHONE) setText('mKm', $('dNm').textContent); // iPhone：距離はマイル（NM）
   }
   /** 地図を大きく表示する／元に戻す（横画面：左に4項目、縦画面：地図が上・4項目が下） */
   function setBigMap(on, quiet) {
@@ -2858,6 +2859,14 @@
   function setupPhone() {
     if (!IS_PHONE) return;
     document.body.classList.add('phone');
+    // 地図の切替ボタンは短い名前に（iPhoneの画面だけ）
+    document.querySelectorAll('.map-layers .seg').forEach((b) => {
+      if (b.dataset.layer === 'std') b.textContent = '標準';
+      if (b.dataset.layer === 'photo') b.textContent = '空撮';
+    });
+    // 距離はマイル（NM）で表示
+    const u = $('mKm').nextElementSibling;
+    if (u) u.textContent = 'NM';
     $('phoneTabs').addEventListener('click', (e) => {
       const b = e.target.closest('[data-ptab]');
       if (!b) return;
