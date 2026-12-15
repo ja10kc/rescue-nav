@@ -577,8 +577,13 @@ body.phone[data-ptab="nav"] .mini-dash {
   display: grid; order: 2; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 4px 8px;
   background: var(--bg); border-top: 2px solid var(--line);
 }
-/* iPhone のナビ：距離と指示方位だけを小さく1列に（対地速度・到着予想は出さない。地図をできるだけ大きく） */
-body.phone .mini-dash .mtile:nth-of-type(3), body.phone .mini-dash .mtile:nth-of-type(4) { display: none; }
+/* iPhone のナビ：距離と到着予想だけを小さく1列に（指示方位・対地速度は出さない。地図をできるだけ大きく） */
+body.phone .mini-dash .mtile:nth-of-type(2), body.phone .mini-dash .mtile:nth-of-type(3) { display: none; }
+body.phone .mini-dash .mlbl.plan { color: #6ec1ff; }
+/* iPhone：方位リングの円と目盛り線を半分の太さに（数字・札・自機の矢印はそのまま） */
+body.phone .rg-circle { stroke-width: 1.5; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000); }
+body.phone .rg-tick { stroke-width: 1; filter: drop-shadow(0 0 0.75px #000); }
+body.phone .rg-tick10 { stroke-width: 1.75; }
 body.phone .mini-dash .msub { display: none; }
 body.phone .mini-dash .mtile { padding: 2px 8px; border-radius: 10px; }
 body.phone .mini-back { display: none; }

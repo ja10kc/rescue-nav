@@ -1766,7 +1766,12 @@
     ['Km', 'Nm', 'Brg', 'Kt', 'Kmh', 'Ete', 'Eta', 'EteMode'].forEach((k) => setText('m' + k, $('d' + k).textContent));
     $('mEteMode').classList.toggle('plan', $('dEteMode').classList.contains('plan'));
     setText('mRel', $('dRel').textContent);
-    if (IS_PHONE) setText('mKm', $('dNm').textContent); // iPhone：距離はマイル（NM）
+    if (IS_PHONE) {
+      setText('mKm', $('dNm').textContent); // iPhone：距離はマイル（NM）
+      // iPhone：到着予想の見出しに「110kt想定／実速度」を入れる（下の行は出さないため）
+      const l = document.querySelector('#miniDash .mtile:nth-of-type(4) .mlbl');
+      if (l) { l.textContent = '到着予想 ETE' + $('dEteMode').textContent; l.classList.toggle('plan', $('dEteMode').classList.contains('plan')); }
+    }
   }
   /** 地図を大きく表示する／元に戻す（横画面：左に4項目、縦画面：地図が上・4項目が下） */
   function setBigMap(on, quiet) {
